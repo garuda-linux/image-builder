@@ -114,7 +114,7 @@ variables:
     if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
     when: never
 
-# The first rules of the outputs besides the ISOs, before their own changes: rules
+# The first rules of the outputs besides the ISOs, before their own [build] tag rule
 .output_rules:
   rules:
     - *protected_only
@@ -123,6 +123,11 @@ variables:
     - *no_editions
     - *schedule
     - *web
+
+.output_changes:
+  rules:
+    - if: $CI_COMMIT_MESSAGE =~ /\[build [a-z0-9-]+\]/
+      when: never
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes: *shared
       interruptible: false
@@ -272,6 +277,7 @@ distrobox:
     - !reference [.output_rules, rules]
     - if: $CI_COMMIT_MESSAGE =~ /\[build (all|distrobox)\]/
       interruptible: false
+    - !reference [.output_changes, rules]
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes: [mkosi.profiles/distrobox/**/*, lib/oci.sh, ci/provenance.py]
       interruptible: false
@@ -316,6 +322,7 @@ lima:
     - !reference [.output_rules, rules]
     - if: $CI_COMMIT_MESSAGE =~ /\[build (all|lima)\]/
       interruptible: false
+    - !reference [.output_changes, rules]
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes: *root
       interruptible: false
@@ -368,6 +375,7 @@ uki:
     - !reference [.output_rules, rules]
     - if: $CI_COMMIT_MESSAGE =~ /\[build (all|uki)\]/
       interruptible: false
+    - !reference [.output_changes, rules]
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes: *root
       interruptible: false

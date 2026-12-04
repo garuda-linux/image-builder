@@ -272,6 +272,10 @@ def select(editions, env):
     if tagged:
         return ordered(tagged)
 
+    # A tag of another output replaces the stamp check as well
+    if re.search(r"\[build [a-z0-9-]+\]", message):
+        return []
+
     # Against what is published, so the changes of a cancelled pipeline are not lost
     branch = env.get("CI_COMMIT_BRANCH", "")
 
