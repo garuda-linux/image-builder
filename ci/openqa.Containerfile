@@ -12,6 +12,10 @@ FROM ${BASE}
 LABEL org.opencontainers.image.title="garuda openQA" \
       org.opencontainers.image.source="https://gitlab.com/garuda-linux/tools/image-builder"
 
+# Static binaries for ci/openqa-gate.sh, which joins the Tailnet so the web UI
+# reaches the command server of the worker (live view, developer mode)
+COPY --from=docker.io/tailscale/tailscale:v1.106.4@sha256:f35eb2bb8142b452a8f3bd04b163406200c3a28cb11437b539efdec9bad23a9c /usr/local/bin/tailscale /usr/local/bin/tailscaled /usr/local/bin/
+
 ARG OPENQA_KEY_FPR=A99A72E306F20929E6DEE3785B121667CBDF5E8F
 RUN set -e; \
     if grep -rqs 'devel:openQA' /etc/zypp/repos.d; then \

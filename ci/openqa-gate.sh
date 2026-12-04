@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Usage: ci/openqa-gate.sh <edition> <iso-path>
-#   Starts an openQA worker for this job only, schedules the install scenario
-#   on OPENQA_HOST for it and waits. Exits 0 only if all jobs passed. See
-#   docs/ci.md#openqa.
+#   Joins the Tailnet, starts an openQA worker for this job only, schedules
+#   the install scenario on OPENQA_HOST for it and waits. Exits 0 only if all
+#   jobs passed. See docs/ci.md#openqa.
 
 set -euo pipefail
 
 edition="${1:?usage: ci/openqa-gate.sh <edition> <iso-path>}"
 iso_path="${2:?usage: ci/openqa-gate.sh <edition> <iso-path>}"
 
-for var in OPENQA_HOST OPENQA_API_KEY OPENQA_API_SECRET OPENQA_DISTRI_URL OPENQA_DISTRI_REF CI_PIPELINE_ID CI_JOB_ID; do
+for var in OPENQA_HOST OPENQA_API_KEY OPENQA_API_SECRET OPENQA_DISTRI_URL OPENQA_DISTRI_REF OPENQA_TS_AUTHKEY CI_PIPELINE_ID CI_JOB_ID; do
   eval "value=\${$var:-}"
   [ -n "$value" ] || {
     echo "$var is not set, see docs/ci.md" >&2
@@ -34,12 +34,25 @@ worker_log="$PWD/openqa-worker.log"
 mkdir -p /data/factory/iso
 ln -sfn "$iso_path" "/data/factory/iso/$iso"
 
+ts_socket=/run/tailscale/tailscaled.sock
+trap 'rm -f "${scenarios:-}"; tailscale --socket="$ts_socket" logout >/dev/null 2>&1 || true' EXIT
+
+# The web UI connects back to the command server of the worker for the live
+# view and developer mode, and the job container is only reachable over the
+# Tailnet. Userspace networking needs no TUN device and hands incoming
+# connections to localhost. With in-memory state the node is ephemeral.
+mkdir -p /run/tailscale
+tailscaled --tun=userspace-networking --state=mem: --socket="$ts_socket" >"$PWD/tailscaled.log" 2>&1 &
+tailscale --socket="$ts_socket" up --auth-key="$OPENQA_TS_AUTHKEY" --hostname="openqa-ci-$CI_JOB_ID" --timeout=60s
+worker_ip="$(tailscale --socket="$ts_socket" ip -4)"
+
 host="${OPENQA_HOST#*://}"
 host="${host%%[:/]*}"
 cat >/data/conf/workers.ini <<INI
 [global]
 HOST = $OPENQA_HOST
 WORKER_CLASS = $worker_class
+WORKER_HOSTNAME = $worker_ip
 TERMINATE_AFTER_JOBS_DONE = 1
 INI
 (
@@ -71,7 +84,6 @@ grep -q 'Registered and connected' "$worker_log" || {
 
 # Keep in sync with scenarios.sh of the test repository
 scenarios="$(mktemp)"
-trap 'rm -f "$scenarios"' EXIT
 cat >"$scenarios" <<YAML
 products:
   garuda-$edition:
@@ -88,6 +100,7 @@ machines:
       UEFI_PFLASH_CODE: /usr/share/garuda-openqa/ovmf-code.bin
       UEFI_PFLASH_VARS: /usr/share/garuda-openqa/ovmf-vars.bin
       QEMUCPUS: '4'
+      QEMUVGA: virtio
 job_templates:
   install:
     product: garuda-$edition

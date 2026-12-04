@@ -167,7 +167,7 @@ openqa:{edition}:
     - bash ci/openqa-gate.sh "$EDITION" "{staging}/$ISO_NAME"
   artifacts:
     when: always
-    paths: [openqa-worker.log]
+    paths: [openqa-worker.log, tailscaled.log]
     expire_in: 1 week
 """
 
