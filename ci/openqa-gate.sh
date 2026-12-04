@@ -24,6 +24,7 @@ done
 build="$CI_PIPELINE_ID"
 version=image-builder
 iso="garuda-$edition-$build.iso"
+
 # Only this job's worker has the class, so no other worker takes the test
 worker_class="garuda-ci-$CI_JOB_ID"
 worker_log="$PWD/openqa-worker.log"
@@ -42,22 +43,26 @@ WORKER_CLASS = $worker_class
 TERMINATE_AFTER_JOBS_DONE = 1
 INI
 (
-  umask 027
+  umask 077
   cat >/data/conf/client.conf <<INI
 [$host]
 key = $OPENQA_API_KEY
 secret = $OPENQA_API_SECRET
 INI
 )
-chgrp _openqa-worker /data/conf/client.conf
 
-/run_openqa_worker.sh >"$worker_log" 2>&1 &
+# As root: su of the image's entrypoint fails with "cannot set groups" on the
+# build host, and without setgroups the worker user lacks the kvm group
+mkdir -p /var/lib/openqa/pool/1
+/usr/share/openqa/script/worker --verbose --instance 1 >"$worker_log" 2>&1 &
+
 worker=$!
 for _ in $(seq 60); do
   grep -q 'Registered and connected' "$worker_log" && break
   kill -0 "$worker" 2>/dev/null || break
   sleep 2
 done
+
 grep -q 'Registered and connected' "$worker_log" || {
   echo "The openQA worker did not register with $OPENQA_HOST:" >&2
   tail -n 30 "$worker_log" >&2
