@@ -130,7 +130,8 @@ variables:
 builder:
   stage: builder
   image: docker:29-cli
-  tags: [dind]
+  tags: [nix-privileged]
+  services: [docker:29-dind]
   rules:
     - *protected_only
     - *no_api
@@ -163,7 +164,8 @@ staging-cleanup:
 openqa-image:
   stage: builder
   image: docker:29-cli
-  tags: [dind]
+  tags: [nix-privileged]
+  services: [docker:29-dind]
   rules:
     - *protected_only
     - *no_api
