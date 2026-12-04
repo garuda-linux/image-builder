@@ -2,7 +2,10 @@
   description = "Garuda Linux image-builder flake ❄️";
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
+
+    # hadolint 2.15.1 fails to build from later releases: language-docker wants time >=1.12.2
+    nixpkgs-hadolint.url = "https://releases.nixos.org/nixos/unstable/nixos-26.11pre1125864.2786a2a72088/nixexprs.tar.zst";
 
     pre-commit-hooks = {
       url = "github:cachix/pre-commit-hooks.nix";
@@ -27,7 +30,12 @@
         lib.genAttrs systems (
           system:
           let
-            pkgs = import nixpkgs { inherit system; };
+            pkgs = import nixpkgs {
+              inherit system;
+              overlays = [
+                (_final: _prev: { inherit (inputs.nixpkgs-hadolint.legacyPackages.${system}) hadolint; })
+              ];
+            };
           in
           f (pkgs // { inherit system; })
         );
@@ -48,6 +56,7 @@
             # The default files pattern only matches Dockerfile*
             hadolint = {
               enable = true;
+              package = pkgs.hadolint;
               files = "(Dockerfile|Containerfile)$";
             };
             nixfmt.enable = true;
