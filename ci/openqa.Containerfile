@@ -4,7 +4,8 @@
 #   openqa-image schedule rebuilds it for updates.
 # - openqa-single-instance: web UI, database and worker in one container, for
 #   webui-local.sh of the test repository (needle editor, developer mode).
-# - containers16.1/openqa_worker: the worker on aerialis (Leap 16.1).
+# - containers16.1/openqa_worker: the worker of the openqa:<edition> CI jobs
+#   (ci/openqa-gate.sh), Leap 16.1.
 ARG BASE=registry.opensuse.org/devel/openqa/containers/isotovideo:qemu-kvm
 FROM ${BASE}
 

@@ -61,7 +61,6 @@ variables:
   BUILDER_IMAGE: $CI_REGISTRY_IMAGE/builder:latest
   OPENQA_IMAGE: $CI_REGISTRY_IMAGE/openqa:latest
   OPENQA_WORKER_IMAGE: $CI_REGISTRY_IMAGE/openqa-worker:latest
-  OPENQA_CLIENT_IMAGE: $CI_REGISTRY_IMAGE/openqa-client:latest
   BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
   # Read by the rules below and ci/iso_pipeline.py. The space makes GitLab
   # insert the array as text, a variable cannot hold an array
@@ -172,7 +171,7 @@ openqa-image:
       when: never
     - if: $ONLY_BUILDER =~ /true/ || $ONLY_OPENQA_IMAGE =~ /true/
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes: [ci/openqa.Containerfile, ci/openqa-client.Containerfile]
+      changes: [ci/openqa.Containerfile]
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker build -t "$OPENQA_IMAGE" -f ci/openqa.Containerfile ci
@@ -181,8 +180,6 @@ openqa-image:
       docker build -t "$OPENQA_WORKER_IMAGE" -f ci/openqa.Containerfile
       --build-arg BASE=registry.opensuse.org/devel/openqa/containers16.1/openqa_worker:latest ci
     - docker push "$OPENQA_WORKER_IMAGE"
-    - docker build -t "$OPENQA_CLIENT_IMAGE" -f ci/openqa-client.Containerfile ci
-    - docker push "$OPENQA_CLIENT_IMAGE"
 
 lint:
   stage: lint
@@ -241,7 +238,7 @@ iso:
     - when: on_success
   variables:
     BUILDER_IMAGE: $CI_REGISTRY_IMAGE/builder:latest
-    OPENQA_CLIENT_IMAGE: $CI_REGISTRY_IMAGE/openqa-client:latest
+    OPENQA_WORKER_IMAGE: $CI_REGISTRY_IMAGE/openqa-worker:latest
   trigger:
     include:
       - artifact: iso-pipeline.yml

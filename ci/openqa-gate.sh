@@ -1,28 +1,73 @@
 #!/usr/bin/env bash
-# Usage: ci/openqa-gate.sh <edition> <iso-url>
-#   Runs the install scenario on OPENQA_HOST and waits. Exits 0 only if all
-#   jobs passed. See docs/ci.md#openqa.
+# Usage: ci/openqa-gate.sh <edition> <iso-path>
+#   Starts an openQA worker for this job only, schedules the install scenario
+#   on OPENQA_HOST for it and waits. Exits 0 only if all jobs passed. See
+#   docs/ci.md#openqa.
 
 set -euo pipefail
 
-edition="${1:?usage: ci/openqa-gate.sh <edition> <iso-url>}"
-iso_url="${2:?usage: ci/openqa-gate.sh <edition> <iso-url>}"
+edition="${1:?usage: ci/openqa-gate.sh <edition> <iso-path>}"
+iso_path="${2:?usage: ci/openqa-gate.sh <edition> <iso-path>}"
 
-for var in OPENQA_HOST OPENQA_API_KEY OPENQA_API_SECRET OPENQA_DISTRI_URL OPENQA_DISTRI_REF CI_PIPELINE_ID; do
+for var in OPENQA_HOST OPENQA_API_KEY OPENQA_API_SECRET OPENQA_DISTRI_URL OPENQA_DISTRI_REF CI_PIPELINE_ID CI_JOB_ID; do
   eval "value=\${$var:-}"
   [ -n "$value" ] || {
     echo "$var is not set, see docs/ci.md" >&2
     exit 1
   }
 done
+[ -f "$iso_path" ] || {
+  echo "No ISO at $iso_path" >&2
+  exit 1
+}
 
 build="$CI_PIPELINE_ID"
 version=image-builder
+iso="garuda-$edition-$build.iso"
+# Only this job's worker has the class, so no other worker takes the test
+worker_class="garuda-ci-$CI_JOB_ID"
+worker_log="$PWD/openqa-worker.log"
+
+# Without CACHEDIRECTORY the worker takes the ISO from its share directory, so
+# the web UI never downloads it
+mkdir -p /data/factory/iso
+ln -sfn "$iso_path" "/data/factory/iso/$iso"
+
+host="${OPENQA_HOST#*://}"
+host="${host%%[:/]*}"
+cat >/data/conf/workers.ini <<INI
+[global]
+HOST = $OPENQA_HOST
+WORKER_CLASS = $worker_class
+TERMINATE_AFTER_JOBS_DONE = 1
+INI
+(
+  umask 027
+  cat >/data/conf/client.conf <<INI
+[$host]
+key = $OPENQA_API_KEY
+secret = $OPENQA_API_SECRET
+INI
+)
+chgrp _openqa-worker /data/conf/client.conf
+
+/run_openqa_worker.sh >"$worker_log" 2>&1 &
+worker=$!
+for _ in $(seq 60); do
+  grep -q 'Registered and connected' "$worker_log" && break
+  kill -0 "$worker" 2>/dev/null || break
+  sleep 2
+done
+grep -q 'Registered and connected' "$worker_log" || {
+  echo "The openQA worker did not register with $OPENQA_HOST:" >&2
+  tail -n 30 "$worker_log" >&2
+  exit 1
+}
 
 # Keep in sync with scenarios.sh of the test repository
 scenarios="$(mktemp)"
 trap 'rm -f "$scenarios"' EXIT
-cat >"$scenarios" <<EOF
+cat >"$scenarios" <<YAML
 products:
   garuda-$edition:
     distri: garuda
@@ -33,7 +78,7 @@ machines:
   uefi:
     backend: qemu
     settings:
-      WORKER_CLASS: qemu_x86_64
+      WORKER_CLASS: $worker_class
       UEFI: '1'
       UEFI_PFLASH_CODE: /usr/share/garuda-openqa/ovmf-code.bin
       UEFI_PFLASH_VARS: /usr/share/garuda-openqa/ovmf-vars.bin
@@ -48,7 +93,7 @@ job_templates:
       BOOTFROM: c
       HDDSIZEGB: '40'
       QEMURAM: '6144'
-EOF
+YAML
 
 echo "Results: $OPENQA_HOST/tests/overview?distri=garuda&version=$version&build=$build"
 
@@ -59,8 +104,7 @@ PERL5OPT='-MIO::Handle;STDOUT->autoflush(1)' openqa-cli schedule --host "$OPENQA
   --monitor --poll-interval 30 \
   --param-file SCENARIO_DEFINITIONS_YAML="$scenarios" \
   DISTRI=garuda VERSION="$version" FLAVOR="$edition" ARCH=x86_64 BUILD="$build" \
-  EDITION="$edition" \
-  ISO="garuda-$edition-$build.iso" ISO_URL="$iso_url" \
+  EDITION="$edition" ISO="$iso" \
   CASEDIR="$OPENQA_DISTRI_URL#$OPENQA_DISTRI_REF" PRODUCTDIR=. NEEDLES_DIR='%%CASEDIR%%/needles' \
   __PIPELINE_URL="${CI_PIPELINE_URL:-}" |
   awk '

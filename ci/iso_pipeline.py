@@ -138,7 +138,6 @@ cleanup:{edition}:
 """
 
 STAGING = "/publish/iso/$EDITION/staging/$CI_PIPELINE_ID"
-STAGING_URL = "https://iso.builds.garudalinux.org/iso/image-builder/$EDITION/staging/$CI_PIPELINE_ID"
 
 # Their base or root layer differs (lite, linux-lts): last, so the shared layers are rebuilt once per run
 BUILD_LAST = ["kde-lite", "xfce"]
@@ -151,10 +150,11 @@ TIMEOUTS = {"fast": "1h", "balanced": "1h", "max": "3h"}
 OPENQA_JOB = """
 openqa:{edition}:
   stage: test
-  image: $OPENQA_CLIENT_IMAGE
+  image:
+    name: $OPENQA_WORKER_IMAGE
+    entrypoint: [""]
+  tags: [nix-privileged]
   needs: ["iso:{edition}"]
-  # So the timeout counts the test, not the openQA queue
-  resource_group: openqa-aerialis
   interruptible: true
   timeout: 2h
   rules:
@@ -164,7 +164,11 @@ openqa:{edition}:
   variables:
     EDITION: {edition}
   script:
-    - bash ci/openqa-gate.sh "$EDITION" "{staging_url}/$ISO_NAME"
+    - bash ci/openqa-gate.sh "$EDITION" "{staging}/$ISO_NAME"
+  artifacts:
+    when: always
+    paths: [openqa-worker.log]
+    expire_in: 1 week
 """
 
 
@@ -335,7 +339,7 @@ def main():
         )
 
         if openqa:
-            sys.stdout.write(OPENQA_JOB.format(edition=edition, staging_url=STAGING_URL))
+            sys.stdout.write(OPENQA_JOB.format(edition=edition, staging=STAGING))
 
         sys.stdout.write(
             MIRROR_JOB.format(edition=edition, kind=kind, root=root, dry_run="1" if dry_run == "true" else "")

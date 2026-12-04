@@ -35,20 +35,21 @@ Add a new build input to both, otherwise a change to it does not trigger the bui
 
 The pipeline runs in four stages:
 
-| Stage   | Job                 | Purpose                                                                                                                                                 |
-| ------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| builder | `builder`           | builds the builder image, published as `builder:latest` in the project registry                                                                         |
-| builder | `openqa-image`      | builds the isotovideo image `openqa:latest`, the worker image `openqa-worker:latest` and the client image `openqa-client:latest`, see [openQA](#openqa) |
-| lint    | `lint`              | runs `scripts/lint.sh`: _shellcheck_, _shfmt_, _ruff_, _yamllint_, _hadolint_, mkosi config of every output and edition                                 |
-| lint    | `iso:generate`      | writes the child pipeline with the ISO jobs this pipeline needs                                                                                         |
-| lint    | `flake-check`       | runs `nix flake check`: the pre-commit hooks of `flake.nix` (_nixfmt_, _prettier_, _ruff_, _shfmt_, _hadolint_, _commitizen_) in check mode             |
-| build   | `distrobox`         | builds and boot-checks the distrobox image                                                                                                              |
-| build   | `lima`              | builds and boot-checks the Lima image                                                                                                                   |
-| build   | `uki`               | builds the generic UKI, signed with the `SB_KEY`, `SB_CERT` and `SB_CA_CERT` file variables                                                             |
-| build   | `iso`               | runs the child pipeline with `iso:<edition>`, `openqa:<edition>`, `publish:<edition>` and `cleanup:<edition>` per edition to build                      |
-| publish | `publish:distrobox` | pushes, signs and attests `garuda-distrobox:latest` and `:<version>`                                                                                    |
-| publish | `publish:lima`      | signs and uploads the `garuda-lima` package                                                                                                             |
-| publish | `publish:uki`       | signs and uploads the `garuda-uki` package                                                                                                              |
+| Stage   | Job                 | Purpose                                                                                                                                     |
+| ------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| builder | `builder`           | builds the builder image, published as `builder:latest` in the project registry                                                             |
+| builder | `openqa-image`      | builds the isotovideo image `openqa:latest` and the worker image `openqa-worker:latest`, see [openQA](#openqa)                              |
+| builder | `staging-cleanup`   | deletes the ISO staging directories of pipelines that no longer run, see [openQA](#openqa)                                                  |
+| lint    | `lint`              | runs `scripts/lint.sh`: _shellcheck_, _shfmt_, _ruff_, _yamllint_, _hadolint_, mkosi config of every output and edition                     |
+| lint    | `iso:generate`      | writes the child pipeline with the ISO jobs this pipeline needs                                                                             |
+| lint    | `flake-check`       | runs `nix flake check`: the pre-commit hooks of `flake.nix` (_nixfmt_, _prettier_, _ruff_, _shfmt_, _hadolint_, _commitizen_) in check mode |
+| build   | `distrobox`         | builds and boot-checks the distrobox image                                                                                                  |
+| build   | `lima`              | builds and boot-checks the Lima image                                                                                                       |
+| build   | `uki`               | builds the generic UKI, signed with the `SB_KEY`, `SB_CERT` and `SB_CA_CERT` file variables                                                 |
+| build   | `iso`               | runs the child pipeline with `iso:<edition>`, `openqa:<edition>`, `publish:<edition>` and `cleanup:<edition>` per edition to build          |
+| publish | `publish:distrobox` | pushes, signs and attests `garuda-distrobox:latest` and `:<version>`                                                                        |
+| publish | `publish:lima`      | signs and uploads the `garuda-lima` package                                                                                                 |
+| publish | `publish:uki`       | signs and uploads the `garuda-uki` package                                                                                                  |
 
 The flow of a pipeline on the default branch:
 
@@ -121,23 +122,27 @@ The ISO jobs are not listed in `.gitlab-ci.yml`. `ci/iso_pipeline.py` takes the 
 
 When the CI/CD variable `OPENQA_DISTRI_URL` holds the clone URL of the test repository, `ci/iso_pipeline.py` adds an `openqa:<edition>` job after each `iso:<edition>` job. It is the gate of the ISO: `publish:<edition>` needs it, so an ISO that fails the tests is never published, neither as `latest` nor as `release`.
 
-The tests run on the openQA instance `https://openqa.garudalinux.org` on aerialis (infra-nix `compose/openqa`), not on the build host. It has a single worker, so one test VM runs at a time, inside a resource ceiling of 8 threads and 20 GB that keeps the web services of aerialis responsive. `ci/openqa-gate.sh` schedules the `install` scenario with `openqa-cli schedule --monitor` and waits for the result:
+The tests run on the build host, in the `openqa:<edition>` job itself. The openQA instance `https://openqa.garudalinux.org` on aerialis (infra-nix `compose/openqa`) only schedules them and keeps the results. It needs no permanent worker. `ci/openqa-gate.sh` runs in `openqa-worker:latest` on a `nix-privileged` runner:
+
+1. It links the ISO from the staging directory into the share directory of the worker, `/var/lib/openqa/share/factory/iso/garuda-<edition>-<pipeline>.iso`. The worker has no `CACHEDIRECTORY`, so it takes the ISO from there and neither the instance nor the worker downloads it.
+2. It starts an openQA worker with the worker class `garuda-ci-<job ID>` and `TERMINATE_AFTER_JOBS_DONE`, and waits up to 2 minutes until it is registered with the instance. The class is unique, so no other worker takes the test and this worker takes no other job.
+3. It schedules the `install` scenario for that class with `openqa-cli schedule --monitor` and waits for the result.
 
 - The scenario definitions (product, UEFI machine, the `install` job template with the QEMU settings of `scenarios.sh`) travel with the request as `SCENARIO_DEFINITIONS_YAML`. The instance needs no job templates.
-- `iso:<edition>` copies the ISO to the staging directory `/publish/iso/<edition>/staging/<pipeline>/` on the ISO mirror, served without a listing. openQA downloads it from there through `ISO_URL`, `iso.builds.garudalinux.org` is its only download domain. `publish:<edition>` publishes from the same directory, and `cleanup:<edition>` deletes it after a successful publish. After a failure the directory stays, so a retried `openqa:<edition>` and `publish:<edition>` still find the ISO. infra-nix removes leftovers after 2 days.
+- The log of the worker is the artifact `openqa-worker.log` of the job.
+- The test VM (4 CPUs, 6 GB) runs beside the next `iso:<edition>` build, which is not in its resource group.
+- `iso:<edition>` copies the ISO to the staging directory `/publish/iso/<edition>/staging/<pipeline>/` on the build host. `openqa:<edition>` tests it from there, `publish:<edition>` publishes from the same directory, and `cleanup:<edition>` deletes it after a successful publish. After a failure or a cancel, the job `staging-cleanup` of the next protected pipeline deletes it: it removes the staging directories of every edition whose pipeline no longer runs, and keeps those of running pipelines. A retried `openqa:<edition>` or `publish:<edition>` of a finished pipeline therefore finds no ISO once a newer pipeline has started. `staging-cleanup` reads the pipeline status from the GitLab API, with the job token when the project grants it `READ_PIPELINES`, otherwise with the CI/CD variable `STAGING_API_TOKEN` (a token with `read_api`, masked and protected). Without either, the job fails and deletes nothing. infra-nix still removes leftovers after 2 days.
 - `CASEDIR` is `OPENQA_DISTRI_URL#OPENQA_DISTRI_REF`. The worker clones that tag for each job, never a branch head, so a new version of the tests is taken in on purpose by changing the variable.
 - openQA keeps the results, with screenshots, video and logs, for 90 days. The job log prints the link to the build overview. `BUILD` is the pipeline ID.
-- One gate job runs at a time (`resource_group: openqa-aerialis`), so the 2 hour timeout counts the test, not the queue. A cancelled CI job does not cancel the openQA job.
-- The gate job runs in `openqa-client:latest` of the project registry, which holds `openqa-cli` and nothing else of openQA.
-- CI/CD variables: `OPENQA_HOST` (`https://openqa.garudalinux.org`), `OPENQA_API_KEY` and `OPENQA_API_SECRET` (masked and protected, an API key of an operator, created in the web UI under _Manage API keys_), `OPENQA_DISTRI_URL` and `OPENQA_DISTRI_REF`. Without _Protected_, a branch pipeline that changes `.gitlab-ci.yml` can print the key.
+- A cancelled CI job stops the worker with it. The instance then marks the openQA job as incomplete once the worker stops reporting (not tested).
+- CI/CD variables: `OPENQA_HOST` (`https://openqa.garudalinux.org`), `OPENQA_API_KEY` and `OPENQA_API_SECRET` (masked and protected, an API key of an operator, created in the web UI under _Manage API keys_, used both to schedule and to register the worker), `OPENQA_DISTRI_URL` and `OPENQA_DISTRI_REF`. Without _Protected_, a branch pipeline that changes `.gitlab-ci.yml` can print the key.
 
-The `openqa-image` job builds three images. Two come from `ci/openqa.Containerfile`, which adds `Inline::Python` (without it isotovideo cannot load the Python tests) and fixed OVMF paths under `/usr/share/garuda-openqa/`:
+The `openqa-image` job builds two images from `ci/openqa.Containerfile`, which adds `Inline::Python` (without it isotovideo cannot load the Python tests) and fixed OVMF paths under `/usr/share/garuda-openqa/`:
 
 - `openqa:latest`, from `registry.opensuse.org/devel/openqa/containers/isotovideo:qemu-kvm`, for `run-local.sh` of the test repository,
-- `openqa-worker:latest`, from `registry.opensuse.org/devel/openqa/containers16.1/openqa_worker:latest`, the worker of the instance on aerialis,
-- `openqa-client:latest`, from `ci/openqa-client.Containerfile`: openSUSE Tumbleweed with the `openQA-client` package, for the `openqa:<edition>` jobs.
+- `openqa-worker:latest`, from `registry.opensuse.org/devel/openqa/containers16.1/openqa_worker:latest`, the image of the `openqa:<edition>` jobs. It also holds `openqa-cli`.
 
-With the build argument `BASE` set to `openqa-single-instance`, `ci/openqa.Containerfile` builds the local web UI image of the test repository. The job runs only when `OPENQA_DISTRI_URL` is set: on a push to the default branch that changes one of the two files, and in a pipeline with the `only_openqa_image` or `only_builder` input. The weekly build does not run it, so an outage of `registry.opensuse.org` does not stop the builds. The bases are rolling, its own schedule rebuilds them, see [Configuration](#configuration). Run it once before the first gate run. See [Testing#openQA](testing.md#openqa).
+With the build argument `BASE` set to `openqa-single-instance`, `ci/openqa.Containerfile` builds the local web UI image of the test repository. The job runs only when `OPENQA_DISTRI_URL` is set: on a push to the default branch that changes the file, and in a pipeline with the `only_openqa_image` or `only_builder` input. The weekly build does not run it, so an outage of `registry.opensuse.org` does not stop the builds. The bases are rolling, so a schedule of its own rebuilds them, see [Configuration](#configuration). Run it once before the first gate run. See [Testing#openQA](testing.md#openqa).
 
 ### Triggers
 
