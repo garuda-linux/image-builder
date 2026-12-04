@@ -115,6 +115,19 @@ variables:
     if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
     when: never
 
+# The first rules of the outputs besides the ISOs, before their own changes: rules
+.output_rules:
+  rules:
+    - *protected_only
+    - *no_images_only
+    - *no_api
+    - *no_editions
+    - *schedule
+    - *web
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: *shared
+      interruptible: false
+
 builder:
   stage: builder
   image: docker:29-cli
@@ -257,16 +270,8 @@ iso:
 distrobox:
   extends: .build
   rules:
-    - *protected_only
-    - *no_images_only
-    - *no_api
-    - *no_editions
-    - *schedule
-    - *web
+    - !reference [.output_rules, rules]
     - if: $CI_COMMIT_MESSAGE =~ /\[build (all|distrobox)\]/
-      interruptible: false
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes: *shared
       interruptible: false
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes: [mkosi.profiles/distrobox/**/*, lib/oci.sh, ci/provenance.py]
@@ -309,16 +314,8 @@ distrobox:
 lima:
   extends: .build
   rules:
-    - *protected_only
-    - *no_images_only
-    - *no_api
-    - *no_editions
-    - *schedule
-    - *web
+    - !reference [.output_rules, rules]
     - if: $CI_COMMIT_MESSAGE =~ /\[build (all|lima)\]/
-      interruptible: false
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes: *shared
       interruptible: false
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes: *root
@@ -369,16 +366,8 @@ uki:
     name: signing
     action: access
   rules:
-    - *protected_only
-    - *no_images_only
-    - *no_api
-    - *no_editions
-    - *schedule
-    - *web
+    - !reference [.output_rules, rules]
     - if: $CI_COMMIT_MESSAGE =~ /\[build (all|uki)\]/
-      interruptible: false
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes: *shared
       interruptible: false
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes: *root
