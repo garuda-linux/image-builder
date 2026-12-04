@@ -71,6 +71,11 @@ run_in_container() {
     fi
   fi
 
+  # Without a tty podman passes Ctrl-C only to build.sh as PID 1, which waits for mkosi
+  if [[ -t 0 && -t 1 ]]; then
+    podman_args+=(--interactive --tty)
+  fi
+
   log "Running the build in $BUILDER_IMAGE"
   exec podman run "${podman_args[@]}" "$BUILDER_IMAGE" ./build.sh "$@"
 }
