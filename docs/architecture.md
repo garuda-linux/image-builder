@@ -330,7 +330,15 @@ The `desktop` layer installs `snapper-support-sdboot` with `snapper-sdboot`. It 
 
 The installer adds a permanent snapshot "Fresh install", see [Installer#Installation process](installer.md#installation-process).
 
-The snapshot UKIs live outside `EFI/Linux/`, so _systemd-boot_ does not list them twice and _kernel-install_ does not remove them with their kernel. A UKI holds at most 60 profiles (the PE header space of _systemd-stub_), so a kernel version keeps entries for its newest 60 snapshots. A new snapshot rebuilds the UKI of its group, about 8 s with 60 profiles. When the ESP would fall under `FREE_SPACE_FLOOR_MIB` (512 MiB) of free space, the oldest snapshot entries are left out. `/etc/snapper-sdboot.conf` sets the floor and the skipped snapshot types. `snapper-sdboot list` prints the snapshot entries. The ESP is readable by root only, so the command runs itself through _sudo_ for other users. A system booted from a snapshot does not change the entries.
+The snapshot UKIs live outside `EFI/Linux/`, so _systemd-boot_ does not list them twice and _kernel-install_ does not remove them with their kernel. A UKI holds at most 60 profiles (the PE header space of _systemd-stub_), so a kernel version keeps entries for its newest 60 snapshots. A new snapshot rebuilds the UKI of its group, about 8 s with 60 profiles. `snapper-sdboot sync` gives the pinned snapshots their entries first, then the others, newest first. It leaves out a group whose UKI would put the ESP under `FREE_SPACE_FLOOR_MIB` (512 MiB) of free space or beyond `MAX_GROUPS` (10) UKIs. The snapshots of that group stay on the disk, and older snapshots of groups already on the ESP keep their entries. `/etc/snapper-sdboot.conf` sets the floor, `MAX_GROUPS` and the skipped snapshot types. A system booted from a snapshot does not change the entries.
+
+A snapshot is pinned when its snapper userdata has `sdboot=pin`. The pin keeps only the boot entry: snapper's cleanup still deletes a pinned snapshot that has a cleanup algorithm.
+
+- `snapper-sdboot pin <number>...` and `snapper-sdboot unpin <number>...` set and remove the userdata with `snapper modify`.
+- `snapper-sdboot pins` prints the pinned snapshots.
+- `snapper-sdboot list` prints the snapshot entries and marks the pinned ones.
+
+The ESP is readable by root only, so these commands run themselves through _sudo_ for other users.
 
 ## See also
 
