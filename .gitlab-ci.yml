@@ -131,6 +131,23 @@ builder:
     - docker build -t "$BUILDER_IMAGE" -f ci/Containerfile ci
     - docker push "$BUILDER_IMAGE"
 
+# The staging directories of failed or canceled pipelines, which their own
+# cleanup: job never reaches. Runs on every protected pipeline, also without ISO jobs.
+staging-cleanup:
+  stage: builder
+  image: $BUILDER_IMAGE
+  tags: [nix-privileged] # /publish
+  needs: []
+  interruptible: false
+  allow_failure: true
+  rules:
+    - *protected_only
+    - when: on_success
+  variables:
+    GIT_DEPTH: 1
+  script:
+    - ci/clean-staging.sh
+
 openqa-image:
   stage: builder
   image: docker:29-cli
