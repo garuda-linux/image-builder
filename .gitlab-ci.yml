@@ -131,7 +131,7 @@ builder:
   stage: builder
   image: docker:29-cli
   tags: [nix-privileged]
-  services: [docker:29-dind]
+  services: ["docker:29-dind"]
   rules:
     - *protected_only
     - *no_api
@@ -165,7 +165,7 @@ openqa-image:
   stage: builder
   image: docker:29-cli
   tags: [nix-privileged]
-  services: [docker:29-dind]
+  services: ["docker:29-dind"]
   rules:
     - *protected_only
     - *no_api
@@ -234,7 +234,7 @@ iso:generate:
 
 iso:
   stage: build
-  needs: [iso:generate, lint, flake-check]
+  needs: ["iso:generate", lint, flake-check]
   rules:
     - *no_images_only
     - when: on_success

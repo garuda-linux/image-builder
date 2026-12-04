@@ -102,6 +102,8 @@ YAML
 
 echo "Results: $OPENQA_HOST/tests/overview?distri=garuda&version=$version&build=$build"
 
+status=0
+
 # openqa-cli is Perl and block-buffers into the pipe, so awk would only see the
 # job states once the job ended
 PERL5OPT='-MIO::Handle;STDOUT->autoflush(1)' openqa-cli schedule --host "$OPENQA_HOST" \
@@ -116,4 +118,14 @@ PERL5OPT='-MIO::Handle;STDOUT->autoflush(1)' openqa-cli schedule --host "$OPENQA
     /^\{"blocked_by_id"/ { if ($0 == json) next; json = $0 }
     /^Job state of job ID/ { sub(/, waiting.*/, ""); if ($0 == state) next; state = $0 }
     { print; fflush() }
-  '
+  ' || status=$?
+
+# The job is done before the worker has uploaded the last screenshots. The
+# worker exits after the uploads (TERMINATE_AFTER_JOBS_DONE), the end of the CI
+# job would kill it before.
+for _ in $(seq 150); do
+  kill -0 "$worker" 2>/dev/null || break
+  sleep 2
+done
+
+exit "$status"
