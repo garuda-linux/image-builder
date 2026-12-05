@@ -3,7 +3,7 @@
 #   Publishes the ISO of <edition> in <dir> (default mkosi.output) with its
 #   checksum, manifest, SBOM and stamp (see ci/iso_pipeline.py) to
 #   /publish/iso/<edition>/<kind>/, the image-builder tree of
-#   iso.builds.garudalinux.org that the runner mounts. <kind> is release for a
+#   image-builder.garudalinux.org that the runner mounts. <kind> is release for a
 #   date tag (YYYYMMDD) and latest for the default branch. Each kind keeps one
 #   build: a new upload replaces the whole directory.
 #   The checksum is signed with cosign in keyless mode, see docs/ci.md.
@@ -66,7 +66,7 @@ if [ "$kind" = release ]; then
     -a udp://open.stealth.si:80/announce \
     -a udp://tracker.torrent.eu.org:451/announce \
     -a udp://open.demonii.com:1337/announce \
-    -w "https://r2.garudalinux.org/iso/$path,https://downloads.sourceforge.net/project/garuda-linux/$path,https://iso.builds.garudalinux.org/iso/$path" \
+    -w "https://r2.garudalinux.org/iso/$path,https://downloads.sourceforge.net/project/garuda-linux/$path,https://image-builder.garudalinux.org/$edition/release/$name" \
     -o "$tmp/$name.torrent" "$iso"
   chmod 644 "$tmp/$name.torrent"
 fi
@@ -80,4 +80,4 @@ fi
 rm -rf "$dir"
 mv "$tmp" "$dir"
 
-echo "Published $name as the $kind ISO of $edition: https://iso.builds.garudalinux.org/iso/image-builder/$edition/$kind/$name"
+echo "Published $name as the $kind ISO of $edition: https://image-builder.garudalinux.org/$edition/$kind/$name"

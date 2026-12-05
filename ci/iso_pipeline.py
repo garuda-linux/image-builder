@@ -28,7 +28,7 @@ STAMP_PATHS = [
     "ci/Containerfile",
 ]
 
-PUBLISHED = "https://iso.builds.garudalinux.org/iso/image-builder/{edition}/latest/garuda-{edition}.stamp"
+PUBLISHED = "https://image-builder.garudalinux.org/{edition}/latest/garuda-{edition}.stamp"
 
 NO_ISO = """\
 no-iso:
