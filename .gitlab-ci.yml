@@ -134,10 +134,10 @@ variables:
 
 builder:
   stage: builder
-  image: docker:29-cli
+  image: docker:29-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25
   tags: [nix-privileged]
   services:
-    - docker:29-dind
+    - docker:29-dind@sha256:788c403e819858c41171119a6fa32ac79431d3ea5b50596a9712a5a7db5a1679
   rules:
     - *protected_only
     - *no_api
@@ -169,10 +169,10 @@ staging-cleanup:
 
 openqa-image:
   stage: builder
-  image: docker:29-cli
+  image: docker:29-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25
   tags: [nix-privileged]
   services:
-    - docker:29-dind
+    - docker:29-dind@sha256:788c403e819858c41171119a6fa32ac79431d3ea5b50596a9712a5a7db5a1679
   rules:
     - *protected_only
     - *no_api
@@ -206,7 +206,7 @@ lint:
 
 flake-check:
   stage: lint
-  image: alpine:3.24
+  image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
   tags: [nix]
   interruptible: true
   rules:

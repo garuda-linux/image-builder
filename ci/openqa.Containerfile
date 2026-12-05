@@ -6,7 +6,7 @@
 #   webui-local.sh of the test repository (needle editor, developer mode).
 # - containers16.1/openqa_worker: the worker of the openqa:<edition> CI jobs
 #   (ci/openqa-gate.sh), Leap 16.1.
-ARG BASE=registry.opensuse.org/devel/openqa/containers/isotovideo:qemu-kvm
+ARG BASE=registry.opensuse.org/devel/openqa/containers/isotovideo:qemu-kvm@sha256:a61c77815d33871a39c1409f2262d6416fe4332c9afda90b78cd1b95ff7dc0b6
 FROM ${BASE}
 
 LABEL org.opencontainers.image.title="garuda openQA" \
