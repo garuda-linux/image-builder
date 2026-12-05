@@ -57,6 +57,10 @@ The initramfs images in `/boot` are built in the `root` layer and rebuilt by _po
 
 The UKIs sit on the ESP, which is not encrypted, and contain the initramfs. The _luksbootkeyfile_ and _dracutlukscfg_ modules are therefore not in the sequence: they create `/crypto_keyfile.bin` and put it into the initramfs, so anyone with the disk could read it from the ESP and unlock the root partition. GRUB needed the keyfile to avoid a second passphrase prompt after it had unlocked the encrypted `/boot`. With _systemd-boot_, the initramfs asks for the passphrase, from `rd.luks.uuid=` on the kernel command line, and _fstab_ writes `none` as the key of `/etc/crypttab`.
 
+The installed `loader.conf` has `default @saved`, set with `loaderDefault` of the patched _bootloader_ module. _systemd-boot_ starts the entry that booted last again, for example Windows. A snapshot picked at the boot menu would stay the default as well, so `snapper-sdboot-reset-saved.service` removes the saved entry when it names a snapshot. The next boot then starts the first entry, the newest kernel. One-shot boots with `snapper-sdboot boot-once` are never saved, see [Architecture#Snapshot entries](architecture.md#snapshot-entries).
+
+A failed boot ends in emergency mode. `garuda-boot-failure.service` of _garuda-dracut-support_ then logs the failed units with priority `emerg`, which _systemd-bsod_ shows full screen with a QR code of the message, in the initramfs and in the installed system. _systemd-bsod_ does not run in virtual machines (`ConditionVirtualization=no`).
+
 The installed `loader.conf` has `editor no`, so the kernel command line cannot be changed at the boot menu, for example to `init=/bin/bash`. Without Secure Boot this does not stop someone who can write to the ESP. To change the options, edit `/etc/kernel/cmdline` and rebuild the UKIs with `kernel-install add` for each kernel, or boot the live ISO when the system does not start.
 
 ## Known issues

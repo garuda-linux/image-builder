@@ -38,7 +38,7 @@ $ build --openqa iso gnome
 - The tests run as the user, outside the builder container. Only `boot-check` uses _sudo_.
 - `--test=<opt>,...` passes options to `iso-test`, `vm-test` or `lima-test`, without the leading `--`.
 - `--openqa` is for ISOs only and does not go together with `--test`. The UKI has no test.
-- `--explain` skips the tests, `--virt` and `--tag`: it builds no image.
+- `--explain` skips the tests, `--virt` and `--tag`, because it builds no image.
 - `EDITION`: the default edition of `build test`, `build virt`, `iso-test`, `vm-test` and `repro-check`. Without it, they need the edition as an argument.
 - `OPENQA_DISTRI`: the openQA tests checkout, default `../openqa-distri`. `run-local.sh` also reads `SCENARIO` and `ISOTOVIDEO_IMAGE`.
 - `TEST_RAM`: default RAM of `iso-test`, `vm-test` and `build virt`. `--ram=` wins.
@@ -75,7 +75,7 @@ $ boot-check mkosi.output/garuda-distrobox
 $ boot-check mkosi.output/root
 ```
 
-The script runs itself with _sudo_. A layer tree is booted with `--volatile=overlay` and stays unchanged. The check needs no systemd on the host, so it also runs in the container of the continuous integration: a check unit inside the machine writes the result to a directory shared with the host, then powers the machine off.
+The script runs itself with _sudo_. A layer tree is booted with `--volatile=overlay` and stays unchanged. The check needs no systemd on the host, so it also runs in the container of the continuous integration. A check unit inside the machine writes the result to a directory shared with the host, then powers the machine off.
 
 The `desktop` and `live` trees are not boot-checked. Display managers and the hardware detection fail in a container, so these trees would never reach `running`. Test them with `iso-test`.
 
@@ -117,7 +117,7 @@ $ limactl start --name=garuda \
 
 ## Live ISO
 
-`iso-test` boots an ISO with _systemd-vmspawn_ in a window, with UEFI without Secure Boot and a virtual TPM (_swtpm_). The VM writes to an overlay, `mkosi.cache/qemu/iso-test-live.qcow2`, so the ISO stays unchanged. `build.sh` makes `mkosi.cache/qemu/` for the owner of the checkout, because `mkosi.cache` belongs to root and the test tools run as the user. Without an edition, it boots `EDITION`, the examples below use that:
+`iso-test` boots an ISO with _systemd-vmspawn_ in a window, with UEFI without Secure Boot and a virtual TPM (_swtpm_). The VM writes to an overlay, `mkosi.cache/qemu/iso-test-live.qcow2`, so the ISO stays unchanged. `build.sh` makes `mkosi.cache/qemu/` for the owner of the checkout, because `mkosi.cache` belongs to root and the test tools run as the user. Without an edition, `iso-test` boots `EDITION`. The examples below use that:
 
 ```console
 $ iso-test dr460nized
@@ -159,7 +159,7 @@ A signed ISO, see [Building#Signing](building.md#signing), boots with Secure Boo
 $ iso-test --secure-boot
 ```
 
-The firmware variables then hold a generated platform key, the Microsoft KEK and db certificates, as on a PC, and the enrollment cert of the ISO in the MokList of _shim_. `iso-test` takes the cert from `EFI/garuda/garuda-secureboot.cer` on the ESP of the ISO, so it always matches the signature. _shim_ therefore starts _systemd-boot_ directly, without _MokManager_. The variables are made with _virt-fw-vars_ on every run. An unsigned ISO has no cert, and `iso-test` stops.
+The firmware variables then hold a generated platform key, the Microsoft KEK and db certificates, as on a PC, and the enrollment certificate of the ISO in the MokList of _shim_. `iso-test` takes the certificate from `EFI/garuda/garuda-secureboot.cer` on the ESP of the ISO, so it always matches the signature. _shim_ therefore starts _systemd-boot_ directly, without _MokManager_. The variables are made with _virt-fw-vars_ on every run. An unsigned ISO has no certificate, and `iso-test` stops.
 
 Check on the live system:
 
@@ -175,13 +175,13 @@ Check on the installed system:
 
 ## VM image
 
-`vm-test` boots the VM image of an edition, `mkosi.output/garuda-vm-<edition>.qcow2`, with _systemd-vmspawn_ in a window, with UEFI without Secure Boot and a virtual TPM. The UKIs of the image are built on it and unsigned, so it does not boot with Secure Boot on. Without an edition, it boots `EDITION`:
+`vm-test` boots the VM image of an edition, `mkosi.output/garuda-vm-<edition>.qcow2`, with _systemd-vmspawn_ in a window, with UEFI without Secure Boot and a virtual TPM. The UKIs of the image are built on it and unsigned, so it does not boot with Secure Boot on. Without an edition, `vm-test` boots `EDITION`:
 
 ```console
 $ vm-test dr460nized
 ```
 
-The VM writes to an overlay, `mkosi.cache/qemu/vm-test-<edition>.qcow2`, on top of the built image, so the image stays unchanged and every run starts like a fresh download. `--keep` boots the overlay, firmware variables and TPM of the last run again, for example to check a system after its first login. The journal of the VM goes to `mkosi.cache/qemu/vm-test-journal/`, read it with `build journal vm`. `--serial` puts the console in the terminal instead of a window.
+The VM writes to an overlay, `mkosi.cache/qemu/vm-test-<edition>.qcow2`, on top of the built image, so the image stays unchanged and every run starts like a fresh download. `--keep` boots the overlay, firmware variables and TPM of the last run again, for example to check a system after its first login. The journal of the VM goes to `mkosi.cache/qemu/vm-test-journal/`. Read it with `build journal vm`. `--serial` puts the console in the terminal instead of a window.
 
 `--ssh` lets root log in over vsock with your SSH key, the first one of `ssh-add -L` or `~/.ssh/id_*.pub`. The key goes in as the credential `ssh.authorized_keys.root`, and _systemd-ssh-generator_ in the guest binds _sshd_ to vsock. `vm-test` prints the `ssh` command with `systemd-ssh-proxy`, no port and no network setup needed:
 
@@ -215,11 +215,11 @@ $ build virt rm --all
 - `--open` opens the console of the domain in _virt-manager_.
 - `--attach` follows the guest journal and shuts the domain down on Ctrl+C. journald sends it over vsock (credential `journal.forward_to_socket`) to `systemd-journal-remote`, which keeps it in `~/.local/state/garuda-libvirt/<domain>/`.
 - `--disk` adds an empty 30G install disk to an ISO domain, `--ram=` sets the memory, `--version=` starts an older image.
-- `--secure-boot` turns Secure Boot on for an ISO domain, with the Microsoft keys enrolled by the firmware (feature `enrolled-keys`). The ISO cert is not in the MokList, so _shim_ starts _MokManager_ for the enrollment, as on a PC on the first boot.
+- `--secure-boot` turns Secure Boot on for an ISO domain, with the Microsoft keys enrolled by the firmware (feature `enrolled-keys`). The ISO certificate is not in the MokList, so _shim_ starts _MokManager_ for the enrollment, as on a PC on the first boot.
 - `build virt list` shows the `garuda-*` domains with their state. `build virt rm <domain>...` removes domains with NVRAM, TPM, volumes and journal, `--all` every `garuda-*` domain. The share stays.
 - `--virt` before the output starts the domain after the build. `--virt=<opt>,...` takes the options without the leading `--`, for example `open,ram=8G`. With `--test`, the domain starts first.
 - The domain writes to an overlay volume in the pool `VIRT_POOL`, network `VIRT_NETWORK` (both `default`, the network has to be active).
-- Clipboard goes through SPICE and `spice-vdagent`. The share `~/.local/share/garuda-libvirt/share` appears in the guest as `/mnt/garuda-share`: the credential `fstab.extra` mounts it at boot.
+- The clipboard goes through SPICE and `spice-vdagent`. The share `~/.local/share/garuda-libvirt/share` appears in the guest as `/mnt/garuda-share`: the credential `fstab.extra` mounts it at boot.
 
 | Task        | Command (`virsh -c qemu:///system …`)                                                     |
 | ----------- | ----------------------------------------------------------------------------------------- |

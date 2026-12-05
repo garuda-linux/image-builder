@@ -1,6 +1,6 @@
 # Building
 
-All builds go through `build.sh`. It runs [mkosi](https://github.com/systemd/mkosi) with the right profiles, then finishes the Lima disk or assembles the ISO.
+All builds go through `build.sh`. It runs [mkosi](https://github.com/systemd/mkosi) with the profile of the output (and of the edition for ISOs and VM images), then finishes the Lima disk or assembles the ISO.
 
 ## Installation
 
@@ -67,7 +67,7 @@ $ build iso mokka
 - The pkgbuilds repository is `--pkgbuilds <dir>`, else `$GARUDA_PKGBUILDS`, else `../pkgbuilds`. Uncommitted PKGBUILD changes are built.
 - `cpb` comes from `PATH`, else from the pkgbuilds devshell. It needs a terminal and _podman_.
 - cpb runs in `localhost/garuda-local-pkg-builder`: the cpb builder plus _garuda_ and _chaotic-aur_, with the keyring from `mkosi.sandbox/`.
-- Each call starts with an empty cpb repository, so packages from earlier calls are no build dependencies. Build them in one call instead.
+- Each call starts with an empty cpb repository, so packages from earlier calls are not available as build dependencies. Build them in one call instead.
 - `build pkg list`, `build pkg rm <pkgname>...` and `build pkg clean` manage `mkosi.packages/`.
 
 #### Build from a local checkout
@@ -158,7 +158,7 @@ Every build ends with a table of its steps, also after a failure: the keyring fe
 | `caches` | mkosi's incremental caches, keyring and repository metadata                                                                                  |
 | `all`    | the downloaded packages, _shim_, the tools tree, `mkosi.workspace/` and the chaotic keyring and mirrorlist                                   |
 
-It lists the paths with their sizes and asks before it removes them, `--yes` skips the question. The current images, `mkosi.cache/qemu` (the test VMs) and `mkosi.packages/` stay at every level.
+It lists the paths with their sizes and asks before it removes them. `--yes` skips the question. The current images, `mkosi.cache/qemu` (the test VMs) and `mkosi.packages/` stay at every level.
 
 ```console
 $ build clean layers
@@ -223,7 +223,7 @@ After mkosi has built the layers, `build.sh` checks that every unit enabled in o
 - locale `en_US.UTF-8`, keymap `us`, time zone UTC, hostname `garuda-<edition>`,
 - `pacman-init.service` makes the pacman keyring on the first boot, which postcfg of Calamares does on installs.
 
-The disk has a virtual size of 40 GB and stays small as a file. On every boot, _systemd-repart_ grows the root partition and its btrfs to the end of the disk (`/usr/lib/repart.d/50-root.conf`), so a disk made larger with `qemu-img resize` is used on the next boot. Create the VM in virt-manager with _Import existing disk image_ and UEFI firmware, or try it with `vm-test`, see [Testing#VM image](testing.md#vm-image). The image has no graphics drivers of the hardware detection: the open drivers of QEMU's virtual graphics are enough. It has `garuda-hardware-profile-vm`, which the hardware detection installs on a VM, so _spice-vdagent_ (clipboard) and the QEMU guest agent run in virt-manager.
+The disk has a virtual size of 40 GB and stays small as a file. On every boot, _systemd-repart_ grows the root partition and its btrfs to the end of the disk (`/usr/lib/repart.d/50-root.conf`), so a disk made larger with `qemu-img resize` is used on the next boot. Create the VM in virt-manager with _Import existing disk image_ and UEFI firmware, or try it with `vm-test`, see [Testing#VM image](testing.md#vm-image). The image has no graphics drivers of the hardware detection, because the open drivers of QEMU's virtual graphics are enough. It has `garuda-hardware-profile-vm`, which the hardware detection installs on a VM, so _spice-vdagent_ (clipboard) and the QEMU guest agent run in virt-manager.
 
 ## Generic UKI
 
@@ -234,7 +234,7 @@ The disk has a virtual size of 40 GB and stays small as a file. On every boot, _
 | `garuda-<kernel>-<version>.efi`     | `<PRETTY_NAME> (generic)`         | `rw rootflags=subvol=@`                                                                                                                                                  |
 | `garuda-<kernel>-<version>-eac.efi` | `<PRETTY_NAME> (Easy Anti-Cheat)` | the same, plus `lockdown=integrity module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1 intel_iommu=on iommu.passthrough=0 lsm=landlock,lockdown,yama,integrity,bpf` |
 
-Both command lines are embedded as a `.cmdline` section and covered by the signature, so under Secure Boot _systemd-stub_ ignores options from the boot entry or the menu editor. They carry no `root=`: every install has its own root UUID. Instead, _systemd-gpt-auto-generator_ in the initramfs finds the root partition by its x86-64 root partition type on the disk of the ESP that _systemd-boot_ started from, and opens a LUKS root partition as well. Calamares gives the root partition that type with _Erase disk_, see [Installer](installer.md#installation-process). `rootflags=subvol=@` selects the root subvolume of the Garuda layout. The Easy Anti-Cheat UKI runs the kernel in lockdown integrity mode with signed modules only, so locally built DKMS modules do not load under it and hibernation is off. `intel_iommu=on` is ignored on AMD, where the IOMMU is on by default.
+Both command lines are embedded as a `.cmdline` section and covered by the signature, so under Secure Boot _systemd-stub_ ignores options from the boot entry or the menu editor. They carry no `root=`, because every install has its own root UUID. Instead, _systemd-gpt-auto-generator_ in the initramfs finds the root partition by its x86-64 root partition type on the disk of the ESP that _systemd-boot_ started from, and opens a LUKS root partition as well. Calamares gives the root partition that type with _Erase disk_, see [Installer](installer.md#installation-process). `rootflags=subvol=@` selects the root subvolume of the Garuda layout. The Easy Anti-Cheat UKI runs the kernel in lockdown integrity mode with signed modules only, so locally built DKMS modules do not load under it and hibernation is off. `intel_iommu=on` is ignored on AMD, where the IOMMU is on by default.
 
 The older pair of the same kernel is removed, and `garuda-<kernel>.efi` and `garuda-<kernel>-eac.efi` link to the newest.
 
@@ -254,7 +254,7 @@ With `SB_KEY` and `SB_CERT` set, `build.sh` signs the boot chain of the ISO and 
 # SB_KEY=/path/to/signer.key SB_CERT=/path/to/signer.crt SB_CA_CERT=/path/to/ca.crt ./build.sh iso mokka
 ```
 
-A test CA and signing key for local builds. The CA key stays offline in production, only the signing key is used by the builds:
+To make a test CA and signing key for local builds, run the commands below. In production, the CA key stays offline and only the signing key is used by the builds:
 
 ```console
 $ openssl req -new -x509 -newkey rsa:4096 -nodes -days 7300 -subj "/CN=Garuda test CA/" \
@@ -395,7 +395,7 @@ The `--container` option builds the `ci/Containerfile` image with _podman_ if it
 # ./build.sh --container iso mokka
 ```
 
-The image carries the SHA-256 hash of the `ci/Containerfile` it was built from as the label `org.garudalinux.image-builder.containerfile`. When the file changed since, for example after a `git pull`, the `BUILDER_UPDATE` environment variable decides what happens before the build:
+The image carries the SHA-256 hash of the `ci/Containerfile` it was built from as the label `org.garudalinux.image-builder.containerfile`. When the file has changed since, for example after a `git pull`, the `BUILDER_UPDATE` environment variable decides what happens before the build:
 
 | Value           | Effect                                                                      |
 | --------------- | --------------------------------------------------------------------------- |

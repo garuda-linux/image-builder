@@ -6,7 +6,7 @@
 
 A project maintainer sets the project up once:
 
-1. The build jobs run on the `stormwing-nix-privileged` runner (tag `nix-privileged`) of [infra-nix](https://gitlab.com/garuda-linux/infra-nix): privileged, without user namespace remapping, with `/dev/kvm`, and _Protected_ in GitLab, so it only takes jobs of protected branches and tags, see [Protected refs](#protected-refs). The builds need loop devices and mounts, which only a privileged container has. `flake-check` runs on `stormwing-nix-caching` (tag `nix`), which mounts the Nix store of the host. The `builder` job needs a runner with the tag `dind`. The `lint` and `iso:generate` jobs have no tag and run on any runner that can pull the builder image.
+1. The build jobs run on the `hope-nix-privileged` runner (tag `nix-privileged`) of [infra-nix](https://gitlab.com/garuda-linux/infra-nix): privileged, without user namespace remapping, with `/dev/kvm`, and _Protected_ in GitLab, so it only takes jobs of protected branches and tags, see [Protected refs](#protected-refs). The builds need loop devices and mounts, which only a privileged container has. `flake-check` runs on `hope-nix-caching` (tag `nix`), which mounts the Nix store of the host. The `builder` and `openqa-image` jobs also run on `hope-nix-privileged`, with a `docker:dind` service. The runner sets `DOCKER_HOST` and the TLS certificates for it. The `lint` and `iso:generate` jobs have no tag and run on any runner that can pull the builder image.
 2. Enable the container registry and the package registry of the project. The build jobs use the predefined `CI_REGISTRY_PASSWORD` and `CI_JOB_TOKEN` variables.
 3. Build the builder image: run a pipeline on the default branch from the web interface with the `only_builder` input set, or push a change to `ci/Containerfile`. That pipeline runs `builder`, `openqa-image` and `staging-cleanup` and nothing else.
 4. Add a weekly pipeline schedule on the default branch under _Build > Pipeline schedules_. The weekly build picks up package updates.
@@ -87,7 +87,11 @@ flowchart LR
 
 A failing `lint` or `flake-check` job stops the pipeline before any build starts. `flake-check` runs on the `nix` runner, because the builder image has no Nix.
 
-All build jobs, including the ISO jobs of the child pipeline, share the resource group `build-host`, so only one build runs on the build host at a time. A build job may run for 1 hour, an ISO job with `ISO_COMPRESSION=max` for 3 hours. A job is retried once when the runner fails, not after a timeout. The ISO jobs build with `ISO_COMPRESSION=balanced` (zstd level 3, see [Building#Compression](building.md#compression)). For a release, set the `iso_compression` input to `max`, see [Inputs](#inputs). `iso:generate` passes the input to `ci/iso_pipeline.py`, which writes the value and the timeout into the ISO jobs. A pipeline variable `ISO_COMPRESSION` has no effect. The generator lists kde-lite and xfce last, because their base and root layers differ from the other editions. A new commit on a branch cancels the interruptible jobs of the older pipeline of that branch. On the default branch, only `iso:generate` and the `iso:<edition>` jobs of a push pipeline are interruptible. The `distrobox`, `lima` and `uki` jobs, all `publish:` jobs, the lint jobs they wait for, and every job of a schedule or web pipeline are not. Pipelines run for branches only, not a second time for merge requests.
+All build jobs, including the ISO jobs of the child pipeline, share the resource group `build-host`, so only one build runs on the build host at a time. A build job times out after 1 hour, an ISO job with `ISO_COMPRESSION=max` after 3 hours. A job is retried once when the runner fails, not after a timeout.
+
+The ISO jobs build with `ISO_COMPRESSION=balanced` (zstd level 3, see [Building#Compression](building.md#compression)). For a release, set the `iso_compression` input to `max`, see [Inputs](#inputs). `iso:generate` passes the input to `ci/iso_pipeline.py`, which writes the value and the timeout into the ISO jobs. A pipeline variable `ISO_COMPRESSION` has no effect. The generator lists kde-lite and xfce last, because their base and root layers differ from the other editions.
+
+A new commit on a branch cancels the interruptible jobs of the older pipeline of that branch. On the default branch, only `iso:generate` and the `iso:<edition>` jobs of a push pipeline are interruptible. The `distrobox`, `lima` and `uki` jobs, all `publish:` jobs, the lint jobs they wait for, and every job of a schedule or web pipeline are not. Pipelines run for branches only, not a second time for merge requests.
 
 All build jobs share one copy of each layer, across pipelines.
 
@@ -104,7 +108,7 @@ Every build job keeps the package manifest of its output for a month, together w
 
 [Renovate](https://docs.renovatebot.com/) keeps the pinned versions current. The dedicated Renovate runner of Garuda reads `renovate.json` and opens merge requests for:
 
-- the Arch Linux archive date of the mkosi tools tree (`ToolsTreeSnapshot=` in `mkosi.conf`), from `https://archive.archlinux.org/repos/last/lastsync`. Its commit message contains `[build distrobox]`, so the default branch pipeline after the merge builds and boot-checks the distrobox image with the new tools. The Renovate branches are not protected, so their branch pipelines only lint,
+- the Arch Linux archive date of the mkosi tools tree (`ToolsTreeSnapshot=` in `mkosi.conf`), from `https://archive.archlinux.org/repos/last/lastsync`. Its commit message contains `[build distrobox]`, so the default branch pipeline after the merge builds and boot-checks only the distrobox image with the new tools, although `mkosi.conf` is a shared path. The other outputs pick up the new tools tree with their next build. The Renovate branches are not protected, so their branch pipelines only lint,
 - the container images of `.gitlab-ci.yml`, `ci/iso_pipeline.py`, `ci/Containerfile` and `ci/openqa.Containerfile`. Mutable tags are pinned by digest. The dated Arch base of `ci/Containerfile` keeps its tag and needs `ARCH_SNAPSHOT`, the archive snapshot that pacman installs from, updated with it (`scripts/lint.sh` checks that the dates match),
 - `flake.lock`, the inputs of the development shell,
 - Fedora's _shim_ (`SHIM_VERSION` in `lib/secureboot.sh`), from the `shim-x64` package of Fedora rawhide on `https://mdapi.fedoraproject.org`,
@@ -112,7 +116,7 @@ Every build job keeps the package manifest of its output for a month, together w
 
 The _shim_ and _nix-direnv_ pins carry the hash of the download. After the version bump, Renovate runs `ci/renovate-hashes.sh`, which downloads the new file and writes its hash into the same merge request. The runner must allow this command in its `allowedCommands`. The merge request pipeline does not build, so check a _shim_ bump with a signed ISO build before merging. A signed build fails when `shimx64.efi` has no signature of a Microsoft UEFI CA: `lib/secureboot.sh` checks it against `ci/ms-uefi-2011.pem` and `ci/ms-uefi-2023.pem`.
 
-Nothing is merged automatically. The configuration is `renovate.json`.
+Nothing is merged automatically.
 
 ### ISO child pipeline
 
@@ -125,17 +129,18 @@ When the CI/CD variable `OPENQA_DISTRI_URL` holds the clone URL of the test repo
 The tests run on the build host, in the `openqa:<edition>` job itself. The openQA instance `https://openqa.garudalinux.org` on aerialis (infra-nix `compose/openqa`) only schedules them and keeps the results. It needs no permanent worker. `ci/openqa-gate.sh` runs in `openqa-worker:latest` on a `nix-privileged` runner:
 
 1. It links the ISO from the staging directory into the share directory of the worker, `/var/lib/openqa/share/factory/iso/garuda-<edition>-<pipeline>.iso`. The worker has no `CACHEDIRECTORY`, so it takes the ISO from there and neither the instance nor the worker downloads it.
-2. It starts an openQA worker with the worker class `garuda-ci-<job ID>` and `TERMINATE_AFTER_JOBS_DONE`, and waits up to 2 minutes until it is registered with the instance. The class is unique, so no other worker takes the test and this worker takes no other job.
-3. It schedules the `install` scenario for that class with `openqa-cli schedule --monitor` and waits for the result.
+2. It joins the Tailnet with `tailscaled` in userspace networking, as the ephemeral node `openqa-ci-<job ID>`. The worker registers with its Tailnet IP as `WORKER_HOSTNAME`, so the web UI on aerialis reaches its command server for the live view and developer mode. Without the Tailnet the job container is not reachable from aerialis. The node logs out when the job ends.
+3. It starts an openQA worker with the worker class `garuda-ci-<job ID>` and `TERMINATE_AFTER_JOBS_DONE`, and waits up to 2 minutes until it is registered with the instance. The class is unique, so no other worker takes the test and this worker takes no other job.
+4. It schedules the `install` scenario for that class with `openqa-cli schedule --monitor` and waits for the result.
 
 - The scenario definitions (product, UEFI machine, the `install` job template with the QEMU settings of `scenarios.sh`) travel with the request as `SCENARIO_DEFINITIONS_YAML`. The instance needs no job templates.
-- The log of the worker is the artifact `openqa-worker.log` of the job.
+- The logs of the worker and of `tailscaled` are the artifacts `openqa-worker.log` and `tailscaled.log` of the job.
 - The test VM (4 CPUs, 6 GB) runs beside the next `iso:<edition>` build, which is not in its resource group.
 - `iso:<edition>` copies the ISO to the staging directory `/publish/iso/<edition>/staging/<pipeline>/` on the build host. `openqa:<edition>` tests it from there, `publish:<edition>` publishes from the same directory, and `cleanup:<edition>` deletes it after a successful publish. After a failure or a cancel, the job `staging-cleanup` of the next protected pipeline deletes it: it removes the staging directories of every edition whose pipeline no longer runs, and keeps those of running pipelines. A retried `openqa:<edition>` or `publish:<edition>` of a finished pipeline therefore finds no ISO once a newer pipeline has started. `staging-cleanup` reads the pipeline status from the GitLab API, with the job token when the project grants it `READ_PIPELINES`, otherwise with the CI/CD variable `STAGING_API_TOKEN` (a token with `read_api`, masked and protected). Without either, the job fails and deletes nothing. infra-nix still removes leftovers after 2 days.
 - `CASEDIR` is `OPENQA_DISTRI_URL#OPENQA_DISTRI_REF`. The worker clones that tag for each job, never a branch head, so a new version of the tests is taken in on purpose by changing the variable.
 - openQA keeps the results, with screenshots, video and logs, for 90 days. The job log prints the link to the build overview. `BUILD` is the pipeline ID.
 - A cancelled CI job stops the worker with it. The instance then marks the openQA job as incomplete once the worker stops reporting (not tested).
-- CI/CD variables: `OPENQA_HOST` (`https://openqa.garudalinux.org`), `OPENQA_API_KEY` and `OPENQA_API_SECRET` (masked and protected, an API key of an operator, created in the web UI under _Manage API keys_, used both to schedule and to register the worker), `OPENQA_DISTRI_URL` and `OPENQA_DISTRI_REF`. Without _Protected_, a branch pipeline that changes `.gitlab-ci.yml` can print the key.
+- CI/CD variables: `OPENQA_HOST` (`https://openqa.garudalinux.org`), `OPENQA_API_KEY` and `OPENQA_API_SECRET` (masked and protected, an API key of an operator, created in the web UI under _Manage API keys_, used both to schedule and to register the worker), `OPENQA_DISTRI_URL`, `OPENQA_DISTRI_REF` and `OPENQA_TS_AUTHKEY` (masked and protected, a reusable, ephemeral, pre-approved Tailscale auth key with `tag:openqa-ci`, which the ACL in infra-nix lets aerialis reach on the command server port `20013`). Without _Protected_, a branch pipeline that changes `.gitlab-ci.yml` can print the keys.
 
 The `openqa-image` job builds two images from `ci/openqa.Containerfile`, which adds `Inline::Python` (without it isotovideo cannot load the Python tests) and fixed OVMF paths under `/usr/share/garuda-openqa/`:
 
@@ -151,8 +156,8 @@ A build runs:
 - on a pipeline schedule and on a pipeline started from the web interface, for every output and edition, unless the `editions` input names some, see [Inputs](#inputs),
 - on a pipeline started through the trigger API, for the editions in the `editions` input only,
 - on a protected git tag named after the release date (`YYYYMMDD`, for example `20261201`), for every edition ISO, see [ISO artifacts](#iso-artifacts). Other tags, such as the versions of `cz bump`, build no ISO,
-- when the commit message contains one of the following tags,
-- on a push to the default branch that changes files the output depends on. For distrobox, Lima and UKI, against the previous push. For the ISOs, against the stamp of the published ISO, see [ISO stamps](#iso-stamps). A `[build <edition>]` tag replaces the stamp check: only the tagged editions build. An edition without a published ISO counts as changed.
+- when the commit message contains one of the following tags. A tag replaces the change check of the next item: only the tagged outputs build, also when the commit changes files other outputs depend on,
+- on a push to the default branch without a tag that changes files the output depends on. For distrobox, Lima and UKI, against the previous push. For the ISOs, against the stamp of the published ISO, see [ISO stamps](#iso-stamps). An edition without a published ISO counts as changed.
 
 The commit message tags:
 
@@ -183,7 +188,7 @@ The pipeline inputs (`spec:inputs` in `.gitlab-ci.yml`) appear in the _Run pipel
 
 Pipeline variables are not used and should be turned off, see [Configuration](#configuration).
 
-The edition list of `editions` must match `scripts/editions.sh`, `scripts/lint.sh` checks it. Add a new edition there too.
+The edition list of `editions` must match `scripts/editions.sh`. `scripts/lint.sh` checks this. Add a new edition there too.
 
 To build the ISOs that contain a package after it reached the repositories, for example from the CI of the package, create a pipeline trigger token under _Settings > CI/CD > Pipeline trigger tokens_ and call:
 
@@ -197,10 +202,10 @@ Array inputs are passed as JSON.
 
 ### ISO stamps
 
-The stamp of an edition is a SHA-256 over the edition name and `git ls-files --stage` (mode, blob hash and path) of `STAMP_PATHS` in `ci/iso_pipeline.py`, without the profile directories of other editions. Package updates are not part of it, the weekly schedule picks them up.
+The stamp of an edition is a SHA-256 over the edition name and `git ls-files --stage` (mode, blob hash and path) of `STAMP_PATHS` in `ci/iso_pipeline.py`, without the profile directories of other editions. Package updates are not part of it. The weekly schedule picks them up.
 
 - `iso:<edition>` writes it to `garuda-<edition>.stamp` next to the ISO, and `ci/publish-iso.sh` publishes it under that fixed name.
-- `iso:generate` fetches `https://iso.builds.garudalinux.org/iso/image-builder/<edition>/latest/garuda-<edition>.stamp` on a push to the default branch and builds every edition whose stamp differs, so a cancelled push pipeline loses no changes. A missing stamp or an unreachable mirror builds the edition.
+- `iso:generate` fetches `https://image-builder.garudalinux.org/<edition>/latest/garuda-<edition>.stamp` on a push to the default branch and builds every edition whose stamp differs, so a cancelled push pipeline loses no changes. A missing stamp or an unreachable mirror builds the edition.
 - `ci/iso_pipeline.py --stamp <edition>` prints the stamp of the checkout.
 
 `iso:<edition>` copies the ISO to the staging directory `/publish/iso/<edition>/staging/<pipeline>/`, because its `after_script` prunes `mkosi.output/`. `openqa:<edition>` tests it from there, `publish:<edition>` uploads from there, and `cleanup:<edition>` removes the directory, see [openQA](#openqa).
@@ -213,7 +218,7 @@ The `publish:lima` job uploads the disk image to the generic package `garuda-lim
 https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages/generic/garuda-lima/latest/garuda-lima.qcow2
 ```
 
-The `publish:uki` job uploads `garuda-<kernel>-<version>.efi`, `garuda-<kernel>-<version>-eac.efi` and their `.sha256` files to the generic package `garuda-uki` under `<version>/`, and the UKIs as `latest/garuda-<kernel>.efi` and `latest/garuda-<kernel>-eac.efi`. A signed build also uploads both UKIs and the enrollment cert under the kernel version, for example `7.3.1-1/garuda-linux-garuda.efi`, `7.3.1-1/garuda-linux-garuda-eac.efi` and `7.3.1-1/garuda-secureboot.crt`. That version is the source of the `garuda-uki` pacman package and is never overwritten: a later build of the same kernel leaves it as it is, so the sha256 sums pinned in the package stay valid, see the `garuda-uki` package in [pkgbuilds](https://gitlab.com/garuda-linux/pkgbuilds). The job asks the registry for the file first: an answer of 404 uploads, a found file skips, and any other answer fails the job without an upload under the kernel version.
+The `publish:uki` job uploads `garuda-<kernel>-<version>.efi`, `garuda-<kernel>-<version>-eac.efi` and their `.sha256` files to the generic package `garuda-uki` under `<version>/`, and the UKIs as `latest/garuda-<kernel>.efi` and `latest/garuda-<kernel>-eac.efi`. A signed build also uploads both UKIs and the enrollment cert under the kernel version, for example `7.3.1-1/garuda-linux-garuda.efi`, `7.3.1-1/garuda-linux-garuda-eac.efi` and `7.3.1-1/garuda-secureboot.crt`. That version is the source of the `garuda-uki` pacman package and is never overwritten: a later build of the same kernel leaves it as it is, so the sha256 sums pinned in the package stay valid, see the `garuda-uki` package in [pkgbuilds](https://gitlab.com/garuda-linux/pkgbuilds). The job asks the registry for the file first: an answer of 404 uploads, an existing file is skipped, and any other answer fails the job without an upload under the kernel version.
 
 Signing in CI: add `SB_KEY`, `SB_CERT` and `SB_CA_CERT` as protected variables of type _File_ in the project settings, with the environment scope `signing`. Only the `uki` and `iso:<edition>` jobs name that environment (`action: access`, so no deployment is recorded), and no other job of a protected ref gets the key. GitLab then sets each variable to the path of a file with its content, which is what `build.sh` expects, see [Building#Signing](building.md#signing). Without them, the jobs build unsigned. The ISO jobs pick them up the same way. Only the signing key is in CI, the CA key stays offline.
 
@@ -258,7 +263,7 @@ Use `--type spdxjson` for the SBOM. For the job artifacts, GitLab writes its own
 
 The ISO jobs keep `garuda-<edition>.iso.manifest`, its `.changes` file, the SPDX SBOM, the `.sha256` checksum and its signature as artifacts, where `<edition>` is the edition name. The ISO itself, about 5 GB, exceeds the artifact size limit.
 
-`ci/publish-iso.sh` copies the ISO, its checksum, the signature of the checksum, manifest and SBOM to `https://iso.builds.garudalinux.org/iso/image-builder/<edition>/<kind>/`, with the versioned ISO name for all five files:
+`ci/publish-iso.sh` copies the ISO, its checksum, the signature of the checksum, manifest and SBOM to `https://image-builder.garudalinux.org/<edition>/<kind>/`, with the versioned ISO name for all five files:
 
 | `<kind>`  | Pipeline           | Kept                   |
 | --------- | ------------------ | ---------------------- |
@@ -277,11 +282,11 @@ $ sha256sum -c garuda-mokka-linux-garuda-<date>.iso.sha256
 
 A latest ISO has `@refs/heads/<default_branch>` instead.
 
-Each upload replaces the whole directory of its kind, so an edition has at most one release and one latest ISO. A release ISO carries its tag as version, for example `garuda-mokka-linux-garuda-20261201.iso`, also when the build runs on a later day. Other branches publish nothing. The runner `stormwing-nix-privileged` mounts `/data_1/iso/iso/image-builder` of stormwing as `/publish/iso` in the job container, see `dockerExtraVolumes` in infra-nix. `cleanup:<edition>` removes the staging copy after the upload.
+Each upload replaces the whole directory of its kind, so an edition has at most one release and one latest ISO. A release ISO carries its tag as version, for example `garuda-mokka-linux-garuda-20261201.iso`, also when the build runs on a later day. Other branches publish nothing. The runner `hope-nix-privileged` mounts `/data/iso/image-builder` of hope as `/publish/iso` in the job container, see `dockerExtraVolumes` in infra-nix. `cleanup:<edition>` removes the staging copy after the upload.
 
 ### Mirrors
 
-`mirror:<edition>` copies `/publish/iso/<edition>/release/` with `ci/mirror-iso.sh` to the paths the `?r2=1` and `?sourceforge=1` redirects of `iso.builds.garudalinux.org` point to:
+`mirror:<edition>` copies `/publish/iso/<edition>/release/` with `ci/mirror-iso.sh` to the paths the `?r2=1` and `?sourceforge=1` redirects of `image-builder.garudalinux.org` point to:
 
 | Target      | Path                                                                                              | Tool             |
 | ----------- | ------------------------------------------------------------------------------------------------- | ---------------- |
@@ -309,12 +314,12 @@ To test without touching a release, run a pipeline on the default branch from th
 
 ### Torrent
 
-`ci/publish-iso.sh` writes `<iso>.torrent` next to a release ISO with _mktorrent_, before the upload, so all three targets carry it. It has 4 MiB pieces, the trackers `tracker.opentrackr.org`, `open.stealth.si`, `tracker.torrent.eu.org` and `open.demonii.com`, and R2, SourceForge and `iso.builds.garudalinux.org` as web seeds. Nobody seeds it: clients download from the web seeds and from each other. A latest ISO gets no torrent.
+`ci/publish-iso.sh` writes `<iso>.torrent` next to a release ISO with _mktorrent_, before the upload, so all three targets carry it. It has 4 MiB pieces, the trackers `tracker.opentrackr.org`, `open.stealth.si`, `tracker.torrent.eu.org` and `open.demonii.com`, and R2, SourceForge and `image-builder.garudalinux.org` as web seeds. Nobody seeds it: clients download from the web seeds and from each other. A latest ISO gets no torrent.
 
 ## Known issues
 
-- A _zsync_ file is not created yet.
-- Whether the artifacts API finds the previous manifest of a job in a child pipeline is not confirmed. If not, every ISO build reports a first build in its `.changes` file.
+- The pipeline creates no _zsync_ file.
+- Whether the artifacts API finds the previous manifest of a job in a child pipeline is not confirmed. If it does not, every ISO build reports a first build in its `.changes` file.
 
 ## See also
 

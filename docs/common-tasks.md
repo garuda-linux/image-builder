@@ -57,7 +57,7 @@ Packages=
 
 ### Remove a package
 
-Delete its line. If another package depends on it, it stays installed. The package manifest of the next build shows whether it is still there:
+Delete its line. A package that another package depends on stays installed. The package manifest of the next build shows whether it is still there:
 
 ```console
 $ grep --only-matching '"name": "<package>"' mkosi.output/garuda-<edition>-*.iso.manifest
