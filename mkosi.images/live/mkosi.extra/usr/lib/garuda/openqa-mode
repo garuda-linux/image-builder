@@ -7,7 +7,8 @@
 #   root-virtio-terminal). Commands go over that port, not the keyboard, so
 #   they arrive at once and do not depend on the keyboard layout.
 # - root is also logged in on tty9, for a look at the screen by hand.
-# - "garuda-openqa: ready" goes to the serial port once the system is up.
+# - "garuda-openqa: ready" goes to the serial port once the system is up. No
+#   getty runs on that port in this mode.
 
 set -euo pipefail
 
@@ -55,6 +56,11 @@ if [[ -e /dev/hvc0 ]]; then
   systemctl stop serial-getty@hvc0.service
   systemctl restart garuda-openqa-shell.service
 fi
+
+# serial-getty@ttyS0 is Type=idle and starts agetty when the boot finishes,
+# resetting ttyS0 and dropping the part of the ready marker still being sent
+systemctl mask --runtime serial-getty@ttyS0.service
+systemctl stop serial-getty@ttyS0.service
 
 # Wait for the boot to finish without holding up the boot itself
 (
