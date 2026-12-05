@@ -136,7 +136,8 @@ builder:
   stage: builder
   image: docker:29-cli
   tags: [nix-privileged]
-  services: ["docker:29-dind"]
+  services:
+    - docker:29-dind
   rules:
     - *protected_only
     - *no_api
@@ -170,7 +171,8 @@ openqa-image:
   stage: builder
   image: docker:29-cli
   tags: [nix-privileged]
-  services: ["docker:29-dind"]
+  services:
+    - docker:29-dind
   rules:
     - *protected_only
     - *no_api

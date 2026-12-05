@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The shell scripts of the repository, for scripts/lint.sh and the shfmt
-# pre-commit hook in flake.nix. Prints one path per line.
+# pre-commit hook in flake.nix. Prints one path per line. The shfmt includes
+# of the formatter in flake.nix repeat the patterns, keep them the same.
 #   shell-files.sh --exec <command> [<argument>...]
 # runs <command> with the paths appended instead.
 

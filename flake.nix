@@ -200,6 +200,69 @@
         }
       );
 
-      formatter = forAllSystems (pkgs: pkgs.nixfmt);
+      formatter = forAllSystems (
+        pkgs:
+        pkgs.treefmt.withConfig {
+          name = "image-builder-fmt";
+          runtimeInputs = with pkgs; [
+            git
+            nixfmt
+            prettier
+            ruff
+            shfmt
+          ];
+          settings = {
+            tree-root-cmd = "git rev-parse --show-toplevel";
+            on-unmatched = "debug";
+            formatter = {
+              nixfmt = {
+                command = "nixfmt";
+                includes = [ "*.nix" ];
+              };
+              prettier = {
+                command = "prettier";
+                options = [ "--write" ];
+                includes = [
+                  "*.json"
+                  "*.md"
+                  "*.yaml"
+                  "*.yml"
+                ];
+                excludes = [
+                  "mkosi.*/**"
+                  ".pre-commit-config.yaml"
+                ];
+              };
+              ruff-check = {
+                command = "ruff";
+                options = [
+                  "check"
+                  "--fix"
+                ];
+                includes = [ "*.py" ];
+                priority = 1;
+              };
+              ruff-format = {
+                command = "ruff";
+                options = [ "format" ];
+                includes = [ "*.py" ];
+                priority = 2;
+              };
+              shfmt = {
+                command = "shfmt";
+                options = [ "-w" ];
+                includes = [
+                  "*.sh"
+                  "*.chroot"
+                  "mkosi.images/live-initrd/mkosi.extra/usr/bin/*"
+                  "mkosi.images/live-initrd/mkosi.extra/usr/lib/systemd/system-generators/*"
+                  "mkosi.images/live/mkosi.extra/usr/bin/*"
+                  "mkosi.images/*/mkosi.extra/usr/lib/garuda/*"
+                ];
+              };
+            };
+          };
+        }
+      );
     };
 }
