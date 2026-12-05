@@ -74,6 +74,12 @@
       "pinDigests": false
     },
     {
+      "description": "The OBS registry deletes the old manifest when it rebuilds a tag, so a pinned digest stops resolving",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["registry.opensuse.org/**"],
+      "pinDigests": false
+    },
+    {
       "description": "A new tools tree changes every build: the default branch pipeline after the merge builds the distrobox image",
       "matchDepNames": ["archlinux-archive"],
       "commitMessageTopic": "mkosi tools tree snapshot",

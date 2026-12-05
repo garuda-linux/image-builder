@@ -8,26 +8,33 @@ readonly UKI_CMDLINE_COMMON="rw rootflags=subvol=@"
 # Epic requires lockdown and no kexec. lsm= keeps the BPF LSM of linux-garuda.
 readonly UKI_CMDLINE_EAC="lockdown=integrity module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1 intel_iommu=on iommu.passthrough=0 lsm=landlock,lockdown,yama,integrity,bpf"
 
+# ukify_signed <uki> <ukify build args>...: signed when SB_KEY is set, with a
+# <uki>.sha256 next to it
+ukify_signed() {
+  local uki="$1" sign_args=()
+  shift
+  mapfile -t sign_args < <(sb_ukify_args)
+
+  log "Building ${uki##*/}"
+  ukify build "$@" "${sign_args[@]}" --output="$uki" >/dev/null
+  sb_verify "$uki"
+
+  (cd "${uki%/*}" && sha256sum "${uki##*/}" >"${uki##*/}.sha256")
+}
+
 build_generic_uki() {
-  local tree="$1" kver="$2" kernel="$3" work="$4" uki="$5" title="$6" cmdline="$7" sign_args=()
+  local tree="$1" kver="$2" kernel="$3" work="$4" uki="$5" title="$6" cmdline="$7"
   local initrd="$tree/boot/initramfs-$kernel-fallback.img"
   [[ -f "$initrd" ]] || die "$initrd not found, dracut-install-garuda builds it in the root layer"
 
   # Its own title in the boot menu
   sed "s/^PRETTY_NAME=\"\(.*\)\"$/PRETTY_NAME=\"\1 ($title)\"/" "$tree/usr/lib/os-release" >"$work/os-release"
   echo "$cmdline" >"$work/cmdline"
-  mapfile -t sign_args < <(sb_ukify_args)
-
-  log "Building ${uki##*/}"
 
   # The initramfs of dracut has the microcode already
-  ukify build --stub="$tree/usr/lib/systemd/boot/efi/linuxx64.efi.stub" \
+  ukify_signed "$uki" --stub="$tree/usr/lib/systemd/boot/efi/linuxx64.efi.stub" \
     --linux="$tree/usr/lib/modules/$kver/vmlinuz" --initrd="$initrd" \
-    --uname="$kver" --os-release="@$work/os-release" --cmdline="@$work/cmdline" \
-    "${sign_args[@]}" --output="$uki" >/dev/null
-  sb_verify "$uki"
-
-  (cd "${uki%/*}" && sha256sum "${uki##*/}" >"${uki##*/}.sha256")
+    --uname="$kver" --os-release="@$work/os-release" --cmdline="@$work/cmdline"
 }
 
 post_uki() {
