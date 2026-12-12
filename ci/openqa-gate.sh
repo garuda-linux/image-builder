@@ -116,6 +116,7 @@ grep -q 'Registered and connected' "$worker_log" || {
 declare -A job_settings=(
   [UEFI_PFLASH_CODE]=/usr/share/garuda-openqa/ovmf-code.bin
   [UEFI_PFLASH_VARS]=/usr/share/garuda-openqa/ovmf-vars.bin
+  [QEMUVGA]=virtio
 )
 for setting in "${settings[@]}"; do
   job_settings[${setting%%=*}]="${setting#*=}"
@@ -137,7 +138,6 @@ machines:
       WORKER_CLASS: $worker_class
       UEFI: '1'
       QEMUCPUS: '4'
-      QEMUVGA: virtio
 job_templates:
   $scenario:
     product: garuda-$edition
