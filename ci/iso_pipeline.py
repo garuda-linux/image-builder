@@ -145,10 +145,11 @@ BUILD_LAST = ["kde-lite", "xfce"]
 MIRROR_KINDS = ("release", "latest")
 MIRROR_ROOTS = ("image-builder", "image-builder-test")
 TIMEOUTS = {"fast": "1h", "balanced": "1h", "max": "3h"}
+OPENQA_SCENARIOS = {"install": "2h", "encrypted": "2h", "live-modes": "1h", "cdrom": "1h", "secureboot": "1h"}
 
 
 OPENQA_JOB = """
-openqa:{edition}:
+openqa:{edition}:{scenario}:
   stage: test
   image:
     name: $OPENQA_WORKER_IMAGE
@@ -156,7 +157,10 @@ openqa:{edition}:
   tags: [nix-privileged]
   needs: ["iso:{edition}"]
   interruptible: true
-  timeout: 2h
+  timeout: {timeout}
+  # 77: unsigned ISO in the secureboot scenario, see ci/openqa-gate.sh
+  allow_failure:
+    exit_codes: [77]
   rules:
     - if: $CI_COMMIT_REF_PROTECTED != "true"
       when: never
@@ -164,7 +168,7 @@ openqa:{edition}:
   variables:
     EDITION: {edition}
   script:
-    - bash ci/openqa-gate.sh "$EDITION" "{staging}/$ISO_NAME"
+    - bash ci/openqa-gate.sh "$EDITION" "{staging}/$ISO_NAME" {scenario}
   artifacts:
     when: always
     paths: [openqa-worker.log, tailscaled.log]
@@ -326,8 +330,9 @@ def main():
     )
 
     for edition in selected:
-        iso, test, publish = f"iso:{edition}", f"openqa:{edition}", f"publish:{edition}"
-        publish_needs = [iso, test] if openqa else [iso]
+        iso, publish = f"iso:{edition}", f"publish:{edition}"
+        tests = [f"openqa:{edition}:{scenario}" for scenario in OPENQA_SCENARIOS] if openqa else []
+        publish_needs = [iso, *tests]
         cleanup_needs = [{"job": job, "artifacts": False} for job in [*publish_needs, publish]]
 
         sys.stdout.write(
@@ -342,8 +347,8 @@ def main():
             )
         )
 
-        if openqa:
-            sys.stdout.write(OPENQA_JOB.format(edition=edition, staging=STAGING))
+        for scenario, timeout in OPENQA_SCENARIOS.items() if openqa else ():
+            sys.stdout.write(OPENQA_JOB.format(edition=edition, scenario=scenario, timeout=timeout, staging=STAGING))
 
         sys.stdout.write(
             MIRROR_JOB.format(edition=edition, kind=kind, root=root, dry_run="1" if dry_run == "true" else "")

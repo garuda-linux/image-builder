@@ -1,0 +1,4 @@
+# mkosi runs systemctl --global preset-all, and without a user preset that
+# disables it, waybar.service is enabled for graphical-session.target. Hyprland
+# and sway start waybar from their configs, so a uwsm session had two bars.
+disable waybar.service

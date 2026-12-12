@@ -53,9 +53,25 @@ The installer works offline:
 
 The initramfs images in `/boot` are built in the `root` layer and rebuilt by _postcfg_ for the installed system. No separate _dracut_ module runs.
 
+### Keyboard layout
+
+The keyboard page also sets the layout of the running live session, so that the user types the LUKS passphrase with the layout that later unlocks the disk. On X11, Calamares calls _setxkbmap_. On Wayland it sets the layout through _systemd-localed_, which running compositors ignore, so `keyboard.conf` turns on a writer for each desktop:
+
+| Key        | Desktop    | How                                                     |
+| ---------- | ---------- | ------------------------------------------------------- |
+| `kwin`     | KDE Plasma | `kwriteconfig6 --notify` on `kxkbrc` in the live home   |
+| `gnome`    | GNOME      | `gsettings set org.gnome.desktop.input-sources sources` |
+| `hyprland` | Hyprland   | `hyprctl eval` with `hl.config`                         |
+| `sway`     | Sway       | `swaymsg input type:keyboard xkb_layout`                |
+| `cosmic`   | COSMIC     | `xkb_config` of `com.system76.CosmicComp`               |
+
+Calamares runs as root, which cannot connect to the session bus of the live user, so the writers run as UID 1000 through _sudo_. `hyprland`, `sway` and `cosmic`, and the KWin writer with `--notify`, come from a patch of _calamares-garuda_.
+
 ### Encryption
 
 The UKIs sit on the ESP, which is not encrypted, and contain the initramfs. The _luksbootkeyfile_ and _dracutlukscfg_ modules are therefore not in the sequence: they create `/crypto_keyfile.bin` and put it into the initramfs, so anyone with the disk could read it from the ESP and unlock the root partition. GRUB needed the keyfile to avoid a second passphrase prompt after it had unlocked the encrypted `/boot`. With _systemd-boot_, the initramfs asks for the passphrase, from `rd.luks.uuid=` on the kernel command line, and _fstab_ writes `none` as the key of `/etc/crypttab`.
+
+The patched _bootloader_ module writes `root=UUID=` with the UUID of the file system in the container, not `root=/dev/mapper/luks-…`. _snapper-tools_ recognizes a snapshot boot only by `root=UUID=` and otherwise does not offer to restore the booted snapshot.
 
 The installed `loader.conf` has `default @saved`, set with `loaderDefault` of the patched _bootloader_ module. _systemd-boot_ starts the entry that booted last again, for example Windows. A snapshot picked at the boot menu would stay the default as well, so `snapper-sdboot-reset-saved.service` removes the saved entry when it names a snapshot. The next boot then starts the first entry, the newest kernel. One-shot boots with `snapper-sdboot boot-once` are never saved, see [Architecture#Snapshot entries](architecture.md#snapshot-entries).
 

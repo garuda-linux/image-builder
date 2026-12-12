@@ -237,6 +237,7 @@ The live ISO has an openQA mode for them. `garuda.openqa` on the kernel command 
 
 - a root shell runs on the virtio console `hvc0`, the `root-virtio-terminal` of os-autoinst, with the plain prompt `# ` and 2048 columns, so the test sends commands over that port and reads their output and exit status there, at once and independent of the keyboard layout. root is also logged in on tty9, which leaves tty2 to the GDM session of the live user,
 - `garuda-openqa: ready (<state>)` goes to the serial port once the boot is done, where `<state>` is the state of systemd.
+- Calamares is opaque: `openqa-mode` adds it to the `opaque=` list of the Kvantum themes of the live user. Themes with `translucent_windows` (_Sweet_ on Hyprland) otherwise let the wallpaper through, which _wpaperd_ changes, and the Calamares needles would not match.
 
 The _systemd-boot_ menu itself needs no openQA mode: OVMF mirrors the firmware console to the serial port, where the test finds the menu entries. A normal boot never starts the service. For the continuous integration, see [Continuous integration#openQA](ci.md#openqa). To create needles, `webui-local.sh` of the test repository runs the tests in a local openQA web UI with its needle editor.
 

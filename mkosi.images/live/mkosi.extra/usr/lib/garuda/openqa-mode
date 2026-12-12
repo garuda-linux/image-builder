@@ -62,6 +62,13 @@ fi
 systemctl mask --runtime serial-getty@ttyS0.service
 systemctl stop serial-getty@ttyS0.service
 
+# Kvantum themes with translucent_windows make Calamares translucent, so its
+# needles would depend on the wallpaper, which wpaperd changes. Kvantum reads
+# its opaque list when an application starts.
+for kvconfig in /home/garuda/.config/Kvantum/*/*.kvconfig; do
+  [[ -f "$kvconfig" ]] && sed -i 's/^opaque=.*/&,calamares/' "$kvconfig"
+done
+
 # Wait for the boot to finish without holding up the boot itself
 (
   state="$(systemctl is-system-running --wait 2>/dev/null || true)"

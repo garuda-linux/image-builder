@@ -88,6 +88,8 @@ Add a line such as `enable sshd.service` or `disable preload.service`. When two 
 
 A package that enables a unit in its install script (`systemctl enable` in `post_install`) needs the same unit in a preset file. mkosi runs `systemctl preset-all` on every layer after the packages are installed, and the `disable *` line of Arch's `99-default.preset` turns off every unit that no preset file enables. The lists in `80-garuda-base.preset` and `80-garuda-desktop.preset` name the package each unit comes from.
 
+User units go into `usr/lib/systemd/user-preset/`. mkosi also runs `systemctl --global preset-all`, and Arch ships no user preset that disables the rest, so every user unit with an `[Install]` section is enabled. `80-garuda-desktop.preset` there disables `waybar.service`, which the compositor configs start themselves. The build checks only the system presets.
+
 ## Files
 
 A file under a `mkosi.extra/` directory is copied into the layer at the same path. For example, `mkosi.images/desktop/mkosi.extra/etc/vconsole.conf` becomes `/etc/vconsole.conf`.

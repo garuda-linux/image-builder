@@ -220,8 +220,30 @@ On the first boot with Secure Boot on, _shim_ does not know the Garuda CA yet an
 
 A signed build also puts the enrollment cert into the `root` layer at `/usr/share/garuda/secureboot/garuda-secureboot.crt`, and its hash into the stamp of `root`. `build.sh` checks that `SB_CERT` is issued by `SB_CA_CERT` and that `SB_KEY` belongs to `SB_CERT`, on the host when it has `openssl` and again in the post-build steps, which also check every signature with `sbverify`. A `pkcs11:` key works only for builds on the host, not in the builder container.
 
-> [!NOTE]
-> Installed systems build their UKIs on the machine, so the Garuda key cannot sign them, and their normal entries do not boot with Secure Boot on. The [generic UKIs](building.md#generic-uki) are the signed base for the rescue and Easy Anti-Cheat entries that do. Installed systems are planned to enroll the Garuda CA into the firmware `db` with _sbctl_ instead of the MOK list, so that chain starts at the firmware without _shim_.
+#### Installed systems
+
+Installed systems build their UKIs on the machine, so the Garuda key cannot sign them. Out of the box, their _systemd-boot_ and UKIs are unsigned and do not start with Secure Boot on. The `root` layer installs `garuda-secureboot-sdboot`, which sets up Secure Boot with _sbctl_ on request, without _shim_. Put the firmware into Setup Mode (turn Secure Boot off and clear its keys in the firmware settings), then run:
+
+```
+# garuda-secureboot-sdboot --install
+```
+
+`--install` runs these steps:
+
+1. Creates keys for the machine with `sbctl create-keys`, unless they exist.
+2. Enrolls them with `sbctl enroll-keys --microsoft`, so Windows and the option ROMs of add-in cards keep starting. When `/usr/share/garuda/secureboot/garuda-secureboot.crt` exists (signed builds), it also enrolls the Garuda CA as a custom `db` certificate (`--custom`), so signed Garuda boot media and the [generic UKIs](building.md#generic-uki) start without _MokManager_.
+3. Appends a `[UKI]` section with the _sbctl_ `db` key and `SecureBootSigningTool=sbsign` to `/etc/kernel/uki.conf`. The kernel UKIs, the fallback UKIs and the snapshot UKIs of `snapper-sdboot` all read this file, so each is signed when it is built. It uses _sbsign_ because _sbctl_ 0.18 rejects signatures made by _systemd-sbsign_.
+4. Rebuilds the UKIs and the snapshot entries.
+5. Signs `/usr/lib/systemd/boot/efi/systemd-bootx64.efi` of the package into `systemd-bootx64.efi.signed` and installs it with `bootctl install --no-variables`, so the ESP copies come from the package and not from the ESP. The file is saved in the _sbctl_ database, so its pacman hook signs it again after a _systemd_ update, and `systemd-boot-update.service` copies it to the ESP. Other unsigned EFI binaries, except those of Windows and those signed by the Garuda CA, are only signed after a confirmation.
+6. Checks that every UKI in `EFI/Linux/` and every snapshot UKI has a `.cmdline` section, and fails otherwise.
+
+Then turn Secure Boot on in the firmware settings. With Secure Boot on:
+
+- The firmware refuses a changed UKI, _systemd-boot_ or addon, since its signature no longer matches.
+- _systemd-stub_ ignores the command line of the boot menu editor, of `options` in Type 1 entries and of `bootctl set-oneshot` when the UKI has a `.cmdline` section, and uses the signed one.
+- The signing key lies in `/var/lib/sbctl/keys`. Anyone who can read it can sign a changed UKI, so the root file system should be encrypted. `garuda-secureboot-sdboot` warns when it is not.
+
+Without arguments, `garuda-secureboot-sdboot` prints the state. `--uninstall` stops signing new UKIs and needs Secure Boot off. The keys stay enrolled. `garuda-secureboot` remains the tool for GRUB installs, and the two packages conflict.
 
 ### ISO file boot
 
@@ -306,15 +328,15 @@ New installs and the Lima image boot _systemd-boot_ with one unified kernel imag
 
 The `root` layer installs `garuda-systemd-boot`, the _kernel-install_ configuration and its hooks:
 
-| File                                                            | Purpose                                                                                                        |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `/etc/kernel/install.conf`                                      | `layout=uki`, the UKI is built by _ukify_                                                                      |
-| `/etc/kernel/tries`                                             | `3`, boot counting: an entry that fails three boots in a row sorts last                                        |
-| `/etc/kernel/uki.conf`                                          | _ukify_ settings, the place for Secure Boot signing keys later                                                 |
-| `/usr/lib/kernel/install.d/95-garuda-fallback.install`          | a second UKI per kernel with the no-hostonly `initramfs-<pkgbase>-fallback.img`, titled "(fallback initramfs)" |
-| `/usr/share/libalpm/hooks/95-garuda-kernel-install.hook`        | after `90-dracut-install.hook`, runs `/usr/lib/garuda/kernel-install-uki add` for every installed kernel       |
-| `/usr/share/libalpm/hooks/61-garuda-kernel-install-remove.hook` | runs `kernel-install remove` for a removed kernel                                                              |
-| `/usr/lib/systemd/system-preset/80-garuda-systemd-boot.preset`  | enables `systemd-boot-update.service`, which updates _systemd-boot_ on the ESP after a _systemd_ update        |
+| File                                                            | Purpose                                                                                                                       |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `/etc/kernel/install.conf`                                      | `layout=uki`, the UKI is built by _ukify_                                                                                     |
+| `/etc/kernel/tries`                                             | `3`, boot counting: an entry that fails three boots in a row sorts last                                                       |
+| `/etc/kernel/uki.conf`                                          | _ukify_ settings, `garuda-secureboot-sdboot` appends the Secure Boot signing key, see [Installed systems](#installed-systems) |
+| `/usr/lib/kernel/install.d/95-garuda-fallback.install`          | a second UKI per kernel with the no-hostonly `initramfs-<pkgbase>-fallback.img`, titled "(fallback initramfs)"                |
+| `/usr/share/libalpm/hooks/95-garuda-kernel-install.hook`        | after `90-dracut-install.hook`, runs `/usr/lib/garuda/kernel-install-uki add` for every installed kernel                      |
+| `/usr/share/libalpm/hooks/61-garuda-kernel-install-remove.hook` | runs `kernel-install remove` for a removed kernel                                                                             |
+| `/usr/lib/systemd/system-preset/80-garuda-systemd-boot.preset`  | enables `systemd-boot-update.service`, which updates _systemd-boot_ on the ESP after a _systemd_ update                       |
 
 `garuda-boot-check.service` (`desktop` layer) holds back `boot-complete.target` until the display manager runs, so a boot without a display manager counts as a failed try. On a counted boot it also starts the display manager when the default target is `multi-user.target`. Installs without a display manager, for example with a TTY login, must run `systemctl disable garuda-boot-check.service`. Otherwise every new UKI sorts last after three boots. See [Automatic Boot Assessment](https://systemd.io/AUTOMATIC_BOOT_ASSESSMENT/).
 

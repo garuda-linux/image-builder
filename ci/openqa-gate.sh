@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Usage: ci/openqa-gate.sh <edition> <iso-path>
+# Usage: ci/openqa-gate.sh <edition> <iso-path> [<scenario>]
 #   Joins the Tailnet, starts an openQA worker for this job only, schedules
-#   the install scenario on OPENQA_HOST for it and waits. Exits 0 only if all
-#   jobs passed. See docs/ci.md#openqa.
+#   the scenario (default install) on OPENQA_HOST for it and waits. Exits 0
+#   only if all jobs passed. See docs/ci.md#openqa.
 
 set -euo pipefail
 
-edition="${1:?usage: ci/openqa-gate.sh <edition> <iso-path>}"
-iso_path="${2:?usage: ci/openqa-gate.sh <edition> <iso-path>}"
+usage="usage: ci/openqa-gate.sh <edition> <iso-path> [<scenario>]"
+edition="${1:?$usage}"
+iso_path="${2:?$usage}"
+scenario="${3:-install}"
 
 for var in OPENQA_HOST OPENQA_API_KEY OPENQA_API_SECRET OPENQA_DISTRI_URL OPENQA_DISTRI_REF OPENQA_TS_AUTHKEY CI_PIPELINE_ID CI_JOB_ID; do
   eval "value=\${$var:-}"
@@ -29,13 +31,41 @@ iso="garuda-$edition-$build.iso"
 worker_class="garuda-ci-$CI_JOB_ID"
 worker_log="$PWD/openqa-worker.log"
 
+ts_socket=/run/tailscale/tailscaled.sock
+distri="$(mktemp -d)"
+trap 'rm -rf "${scenarios:-}" "$distri" "${iso_file_disk:-}"; tailscale --socket="$ts_socket" logout >/dev/null 2>&1 || true' EXIT
+
+# The QEMU settings of the scenario, and the scripts it needs before the VM
+# starts, come from the tested version of the test repository
+git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$OPENQA_DISTRI_REF" "$OPENQA_DISTRI_URL" "$distri"
+
+# shellcheck source=/dev/null
+. "$distri/scenarios.sh"
+mapfile -t settings < <(scenario_vars "$scenario") || true
+((${#settings[@]})) || {
+  echo "unknown scenario $scenario, see scenarios.sh of the test repository" >&2
+  exit 1
+}
+
+# CI signs only with the SB_* variables. Exit 77 is allowed to fail: the job warns and publish still runs
+if printf '%s\n' "${settings[@]}" | grep -qx GARUDA_SECUREBOOT=1; then
+  esp_start="$(sfdisk -d "$iso_path" | awk '/^[^ ]+1 :/ { sub(/.*start= */, ""); sub(/,.*/, ""); print }')"
+  mdir -i "$iso_path@@$((esp_start * 512))" ::/EFI/garuda/garuda-secureboot.cer >/dev/null 2>&1 || {
+    echo "The ISO is unsigned (no EFI/garuda/garuda-secureboot.cer), Secure Boot is not tested" >&2
+    exit 77
+  }
+fi
+
 # Without CACHEDIRECTORY the worker takes the ISO from its share directory, so
 # the web UI never downloads it
 mkdir -p /data/factory/iso
-ln -sfn "$iso_path" "/data/factory/iso/$iso"
-
-ts_socket=/run/tailscale/tailscaled.sock
-trap 'rm -f "${scenarios:-}"; tailscale --socket="$ts_socket" logout >/dev/null 2>&1 || true' EXIT
+if printf '%s\n' "${settings[@]}" | grep -qx GARUDA_ISO_FILE=1; then
+  iso="garuda-$edition-$build-iso-file.img"
+  iso_file_disk="/data/factory/iso/$iso"
+  "$distri/scripts/iso-file-disk.sh" "$iso_path" "$iso_file_disk"
+else
+  ln -sfn "$iso_path" "/data/factory/iso/$iso"
+fi
 
 # The web UI connects back to the command server of the worker for the live
 # view and developer mode, and the job container is only reachable over the
@@ -82,9 +112,18 @@ grep -q 'Registered and connected' "$worker_log" || {
   exit 1
 }
 
-# Keep in sync with scenarios.sh of the test repository
+# The scenario overrides the firmware (secureboot), so it is a job setting
+declare -A job_settings=(
+  [UEFI_PFLASH_CODE]=/usr/share/garuda-openqa/ovmf-code.bin
+  [UEFI_PFLASH_VARS]=/usr/share/garuda-openqa/ovmf-vars.bin
+)
+for setting in "${settings[@]}"; do
+  job_settings[${setting%%=*}]="${setting#*=}"
+done
+
 scenarios="$(mktemp)"
-cat >"$scenarios" <<YAML
+{
+  cat <<YAML
 products:
   garuda-$edition:
     distri: garuda
@@ -97,21 +136,19 @@ machines:
     settings:
       WORKER_CLASS: $worker_class
       UEFI: '1'
-      UEFI_PFLASH_CODE: /usr/share/garuda-openqa/ovmf-code.bin
-      UEFI_PFLASH_VARS: /usr/share/garuda-openqa/ovmf-vars.bin
       QEMUCPUS: '4'
       QEMUVGA: virtio
 job_templates:
-  install:
+  $scenario:
     product: garuda-$edition
     machine: uefi
     settings:
-      GARUDA_SCENARIO: install
-      USBBOOT: '1'
-      BOOTFROM: c
-      HDDSIZEGB: '40'
-      QEMURAM: '6144'
 YAML
+  for key in "${!job_settings[@]}"; do
+    printf "      %s: '%s'\n" "$key" "${job_settings[$key]}"
+  done
+} >"$scenarios"
+cat "$scenarios"
 
 echo "Results: $OPENQA_HOST/tests/overview?distri=garuda&version=$version&build=$build"
 

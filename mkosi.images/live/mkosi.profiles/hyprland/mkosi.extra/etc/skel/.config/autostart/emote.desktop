@@ -1,0 +1,5 @@
+# uwsm starts the autostart entry of the emote package, and its first-run window covers Calamares
+[Desktop Entry]
+Type=Application
+Name=Emote
+Hidden=true

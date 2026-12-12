@@ -27,14 +27,19 @@ RUN set -e; \
         rm -rf /tmp/openqa.key /tmp/openqa.keyinfo /root/.gnupg; \
     fi
 
+# ntfsprogs-extra has mkntfs and ntfscp for the ISO file disk of the encrypted
+# scenario. qemu-ui-opengl, Mesa and libgbm1 give QEMU egl-headless for virgl.
+# mtools reads the ESP of the ISO for the Secure Boot certificate.
 # Package versions are not pinned: Tumbleweed is rolling and zypper resolves the versions of the base image.
 # hadolint ignore=DL3037
 RUN zypper -n install --no-recommends 'perl(Inline::Python)' qemu-ovmf-x86_64 \
+        ntfsprogs ntfsprogs-extra mtools qemu-ui-opengl Mesa-dri Mesa-libEGL1 libgbm1 \
     && zypper -n clean --all \
     && perl -MInline::Python -e 1
 
 # Fixed firmware paths for UEFI_PFLASH_CODE and UEFI_PFLASH_VARS: the file names
-# of qemu-ovmf-x86_64 differ between openSUSE versions. Without Secure Boot keys.
+# of qemu-ovmf-x86_64 differ between openSUSE versions. ovmf-* has no Secure
+# Boot keys, ovmf-ms-* has the Microsoft keys enrolled and Secure Boot on.
 RUN set -e; \
     link() { \
         name="$1"; shift; \
@@ -46,6 +51,8 @@ RUN set -e; \
     mkdir -p /usr/share/garuda-openqa; \
     link ovmf-code.bin ovmf-x86_64-4m-code.bin ovmf-x86_64-code.bin; \
     link ovmf-vars.bin ovmf-x86_64-4m-vars.bin ovmf-x86_64-vars.bin; \
+    link ovmf-ms-code.bin ovmf-x86_64-ms-4m-code.bin ovmf-x86_64-ms-code.bin; \
+    link ovmf-ms-vars.bin ovmf-x86_64-ms-4m-vars.bin ovmf-x86_64-ms-vars.bin; \
     ls -l /usr/share/garuda-openqa
 
 # Only the openqa-single-instance base has openqa-bootstrap, its entrypoint. On
