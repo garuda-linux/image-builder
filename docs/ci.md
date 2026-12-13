@@ -137,7 +137,7 @@ The tests run on the build host, in the `openqa:<edition>:<scenario>` jobs thems
 - The scenario definitions (product, UEFI machine, the job template of the scenario with the QEMU settings of `scenarios.sh`) travel with the request as `SCENARIO_DEFINITIONS_YAML` and are printed in the job log. The instance needs no job templates.
 - The logs of the worker and of `tailscaled` are the artifacts `openqa-worker.log` and `tailscaled.log` of the job.
 - The test VMs (4 CPUs, 6 to 12 GB each) run beside each other and beside the next `iso:<edition>` build, which is not in their resource group. The concurrency of the runner limits how many run at once.
-- `encrypted` runs QEMU with `virtio-vga-gl`, which needs a GPU render node in the job container, see [GPU for virgl](#gpu-for-virgl).
+- `encrypted` runs QEMU with `virtio-vga-gl`, which needs a GPU render node in the job container. Without one it runs without virgl, see [GPU for virgl](#gpu-for-virgl).
 - `secureboot` boots OVMF with the Microsoft keys and needs a signed ISO, so the `SB_*` variables of [Publishing](#publishing). Without `EFI/garuda/garuda-secureboot.cer` in the ESP of the ISO, the gate exits with 77 before it schedules anything. The jobs allow that exit code to fail, so the job shows a warning and `publish:<edition>` still runs.
 - `iso:<edition>` copies the ISO to the staging directory `/publish/iso/<edition>/staging/<pipeline>/` on the build host. The `openqa:<edition>:<scenario>` jobs test it from there, `publish:<edition>` publishes from the same directory, and `cleanup:<edition>` deletes it after a successful publish. After a failure or a cancel, the job `staging-cleanup` of the next protected pipeline deletes it: it removes the staging directories of every edition whose pipeline no longer runs, and keeps those of running pipelines. A retried `openqa:<edition>:<scenario>` or `publish:<edition>` of a finished pipeline therefore finds no ISO once a newer pipeline has started. `staging-cleanup` reads the pipeline status from the GitLab API, with the job token when the project grants it `READ_PIPELINES`, otherwise with the CI/CD variable `STAGING_API_TOKEN` (a token with `read_api`, masked and protected). Without either, the job fails and deletes nothing. infra-nix still removes leftovers after 2 days.
 - `CASEDIR` is `OPENQA_DISTRI_URL#OPENQA_DISTRI_REF`. The worker clones that tag for each job, never a branch head, so a new version of the tests is taken in on purpose by changing the variable.
@@ -152,12 +152,12 @@ The `openqa-image` job builds two images from `ci/openqa.Containerfile`, which a
 
 #### GPU for virgl
 
-`QEMU_VIDEO_DEVICE=virtio-vga-gl` makes QEMU render with `-display egl-headless,gl=on` on a GPU of the host. The `nix-privileged` runner of the build host (Hetzner EX44, Intel UHD 770) needs:
+`QEMU_VIDEO_DEVICE=virtio-vga-gl` makes QEMU render with `-display egl-headless,gl=on` on a GPU of the host. The `nix-privileged` runner of the build host (hope, Hetzner EX44) needs:
 
 - the `i915` (or `xe`) driver loaded on the host, so `/dev/dri/card*` and `/dev/dri/renderD128` exist,
-- `/dev/dri` in the job container. A privileged container sees all devices of the host. Otherwise add it to `devices` of the runner in infra-nix.
+- `/dev/dri` in the nspawn container `gitlab-runner` that runs Docker: `needsGpu = true` in `nixos/hosts/hope.nix` of infra-nix bind-mounts it and allows the `drm` devices. The privileged job container then sees the devices of the nspawn container.
 
-Without a render node QEMU fails to start and `openqa:<edition>:encrypted` ends as incomplete. The job runs as root in the container, so the `render` group of the host does not matter.
+When the job container has no `/dev/dri/renderD*`, `ci/openqa-gate.sh` drops `QEMU_VIDEO_DEVICE` with a warning in the job log. QEMU then runs with plain `virtio`, and the test repository leaves out its `virgl` module.
 
 With the build argument `BASE` set to `openqa-single-instance`, `ci/openqa.Containerfile` builds the local web UI image of the test repository. The job runs only when `OPENQA_DISTRI_URL` is set: on a push to the default branch that changes the file, and in a pipeline with the `only_openqa_image` or `only_builder` input. The weekly build does not run it, so an outage of `registry.opensuse.org` does not stop the builds. The bases are rolling, so a schedule of its own rebuilds them, see [Configuration](#configuration). Run it once before the first gate run. See [Testing#openQA](testing.md#openqa).
 

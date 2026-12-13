@@ -73,6 +73,8 @@ The UKIs sit on the ESP, which is not encrypted, and contain the initramfs. The 
 
 The patched _bootloader_ module writes `root=UUID=` with the UUID of the file system in the container, not `root=/dev/mapper/luks-…`. _snapper-tools_ recognizes a snapshot boot only by `root=UUID=` and otherwise does not offer to restore the booted snapshot.
 
+The patched _fstab_ module names the encrypted file systems in `/etc/fstab` by their `UUID=` as well. `fstab.conf` adds `nofail` to `/etc/crypttab`, and `mount.conf` adds `nofail` to `/efi`. With the mapper path in `/etc/fstab`, the [generic UKIs](building.md#generic-uki) ended in emergency mode: they open the container as `/dev/mapper/root` and may lack the module for `/efi`.
+
 The installed `loader.conf` has `default @saved`, set with `loaderDefault` of the patched _bootloader_ module. _systemd-boot_ starts the entry that booted last again, for example Windows. A snapshot picked at the boot menu would stay the default as well, so `snapper-sdboot-reset-saved.service` removes the saved entry when it names a snapshot. The next boot then starts the first entry, the newest kernel. One-shot boots with `snapper-sdboot boot-once` are never saved, see [Architecture#Snapshot entries](architecture.md#snapshot-entries).
 
 A failed boot ends in emergency mode. `garuda-boot-failure.service` of _garuda-dracut-support_ then logs the failed units with priority `emerg`, which _systemd-bsod_ shows full screen with a QR code of the message, in the initramfs and in the installed system. _systemd-bsod_ does not run in virtual machines (`ConditionVirtualization=no`).

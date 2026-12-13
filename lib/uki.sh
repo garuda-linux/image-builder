@@ -3,7 +3,11 @@
 # SB_KEY is set. No root=: systemd-gpt-auto-generator finds the root by the
 # partition type Calamares sets, so one signed command line fits every install.
 
-readonly UKI_CMDLINE_COMMON="rw rootflags=subvol=@"
+# gpt-auto opens a LUKS root as /dev/mapper/root, so /etc/crypttab must not
+# open it again. The root device waits for the passphrase without the 90 s
+# device timeout. The kernel of the UKI rarely matches the modules of the
+# root, so vfat for /efi is loaded from the initramfs.
+readonly UKI_CMDLINE_COMMON="rw rootflags=subvol=@,x-systemd.device-timeout=0 luks.crypttab=no rd.modules_load=vfat"
 
 # Epic requires lockdown and no kexec. lsm= keeps the BPF LSM of linux-garuda.
 readonly UKI_CMDLINE_EAC="lockdown=integrity module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1 intel_iommu=on iommu.passthrough=0 lsm=landlock,lockdown,yama,integrity,bpf"

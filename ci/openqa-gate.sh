@@ -46,9 +46,15 @@ mapfile -t settings < <(scenario_vars "$scenario") || true
   echo "unknown scenario $scenario, see scenarios.sh of the test repository" >&2
   exit 1
 }
+has_setting() { printf '%s\n' "${settings[@]}" | grep -qx "$1"; }
+
+if has_setting QEMU_VIDEO_DEVICE=virtio-vga-gl && ! compgen -G '/dev/dri/renderD*' >/dev/null; then
+  echo "No GPU render node in the job container, $scenario runs without virgl" >&2
+  mapfile -t settings < <(printf '%s\n' "${settings[@]}" | grep -vx QEMU_VIDEO_DEVICE=virtio-vga-gl)
+fi
 
 # CI signs only with the SB_* variables. Exit 77 is allowed to fail: the job warns and publish still runs
-if printf '%s\n' "${settings[@]}" | grep -qx GARUDA_SECUREBOOT=1; then
+if has_setting GARUDA_SECUREBOOT=1; then
   esp_start="$(sfdisk -d "$iso_path" | awk '/^[^ ]+1 :/ { sub(/.*start= */, ""); sub(/,.*/, ""); print }')"
   mdir -i "$iso_path@@$((esp_start * 512))" ::/EFI/garuda/garuda-secureboot.cer >/dev/null 2>&1 || {
     echo "The ISO is unsigned (no EFI/garuda/garuda-secureboot.cer), Secure Boot is not tested" >&2
@@ -59,7 +65,7 @@ fi
 # Without CACHEDIRECTORY the worker takes the ISO from its share directory, so
 # the web UI never downloads it
 mkdir -p /data/factory/iso
-if printf '%s\n' "${settings[@]}" | grep -qx GARUDA_ISO_FILE=1; then
+if has_setting GARUDA_ISO_FILE=1; then
   iso="garuda-$edition-$build-iso-file.img"
   iso_file_disk="/data/factory/iso/$iso"
   "$distri/scripts/iso-file-disk.sh" "$iso_path" "$iso_file_disk"

@@ -231,14 +231,24 @@ The disk has a virtual size of 40 GB and stays small as a file. On every boot, _
 
 | UKI                                 | Menu title                        | Command line                                                                                                                                                             |
 | ----------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `garuda-<kernel>-<version>.efi`     | `<PRETTY_NAME> (generic)`         | `rw rootflags=subvol=@`                                                                                                                                                  |
+| `garuda-<kernel>-<version>.efi`     | `<PRETTY_NAME> (generic)`         | `rw rootflags=subvol=@,x-systemd.device-timeout=0 luks.crypttab=no rd.modules_load=vfat`                                                                                 |
 | `garuda-<kernel>-<version>-eac.efi` | `<PRETTY_NAME> (Easy Anti-Cheat)` | the same, plus `lockdown=integrity module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1 intel_iommu=on iommu.passthrough=0 lsm=landlock,lockdown,yama,integrity,bpf` |
 
-Both command lines are embedded as a `.cmdline` section and covered by the signature, so under Secure Boot _systemd-stub_ ignores options from the boot entry or the menu editor. They carry no `root=`, because every install has its own root UUID. Instead, _systemd-gpt-auto-generator_ in the initramfs finds the root partition by its x86-64 root partition type on the disk of the ESP that _systemd-boot_ started from, and opens a LUKS root partition as well. Calamares gives the root partition that type with _Erase disk_, see [Installer](installer.md#installation-process). `rootflags=subvol=@` selects the root subvolume of the Garuda layout. The Easy Anti-Cheat UKI runs the kernel in lockdown integrity mode with signed modules only, so locally built DKMS modules do not load under it and hibernation is off. `intel_iommu=on` is ignored on AMD, where the IOMMU is on by default.
+Both command lines are embedded as a `.cmdline` section and covered by the signature, so under Secure Boot _systemd-stub_ ignores options from the boot entry or the menu editor. They carry no `root=`, because every install has its own root UUID. Instead, _systemd-gpt-auto-generator_ in the initramfs finds the root partition by its x86-64 root partition type on the disk of the ESP that _systemd-boot_ started from, and opens a LUKS root partition as well. Calamares gives the root partition that type with _Erase disk_, see [Installer](installer.md#installation-process). `rootflags=subvol=@` selects the root subvolume of the Garuda layout.
+
+On an encrypted install, _systemd-gpt-auto-generator_ opens the root container as `/dev/mapper/root`, while the normal UKIs open it as `luks-<UUID>` from `rd.luks.uuid=`. The installed system therefore has to work under either name:
+
+- `luks.crypttab=no` keeps `/etc/crypttab` from opening the container a second time. Calamares also writes `nofail` there.
+- Calamares names the file systems in `/etc/fstab` by their own `UUID=`, not by the mapper path, see [Installer#Encryption](installer.md#encryption). Installs from before that change still name them `/dev/mapper/luks-…`, and the generic UKIs end in emergency mode on them.
+- `x-systemd.device-timeout=0` lets the passphrase prompt wait. Without it, the root device job timed out after 90 s and the boot ended in emergency mode.
+
+The kernel of a generic UKI rarely matches the modules of the installed kernel in `/usr/lib/modules`. After switch-root only the modules loaded from the initramfs are there, so `rd.modules_load=vfat` loads the module of the ESP. Without it, mounting `/efi` failed. Other missing modules, such as `zram`, leave the boot degraded. Tested on a LUKS install with Secure Boot on in December 2026.
+
+The Easy Anti-Cheat UKI runs the kernel in lockdown integrity mode with signed modules only, so locally built DKMS modules do not load under it and hibernation is off. `intel_iommu=on` is ignored on AMD, where the IOMMU is on by default.
 
 The older pair of the same kernel is removed, and `garuda-<kernel>.efi` and `garuda-<kernel>-eac.efi` link to the newest.
 
-Installed systems get the signed UKIs from the `garuda-uki` pacman package, which adds them to the _systemd-boot_ menu with `bootctl link`. The package lives in [pkgbuilds](https://gitlab.com/garuda-linux/pkgbuilds).
+Installed systems get the signed UKIs from the `garuda-uki` pacman package of [pkgbuilds](https://gitlab.com/garuda-linux/pkgbuilds), which adds them to the _systemd-boot_ menu with `bootctl link`.
 
 ## Signing
 
