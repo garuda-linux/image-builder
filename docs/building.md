@@ -1,54 +1,56 @@
 # Building
 
-All builds go through `build.sh`. It runs [mkosi](https://github.com/systemd/mkosi) with the profile of the output (and of the edition for ISOs and VM images), then finishes the Lima disk or assembles the ISO.
+All builds go through `build.sh`, which runs [mkosi](https://github.com/systemd/mkosi) with the profile of the output and edition.
 
 ## Installation
 
-The development shell provides the build and test commands. Enter it with `nix develop`, or allow the `.envrc` file with [direnv](https://direnv.net/). The shell also installs the pre-commit hooks.
+Enter the development shell with `nix develop` or allow `.envrc` with [direnv](https://direnv.net/). It also installs the pre-commit hooks.
 
-Each command runs a script of the `scripts/` directory in the checkout, so changes to a script apply without entering the shell again:
+Commands run `scripts/` of the checkout directly:
 
-| Command          | Purpose                                                                                                                                  |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `build`          | runs `./build.sh --container` as root with the given arguments, `build pkg` builds local packages, see [Local packages](#local-packages) |
-| `boot-check`     | boots an image with _systemd-nspawn_, see [Testing](testing.md)                                                                          |
-| `distrobox-test` | creates a box from the built image and checks it                                                                                         |
-| `oci-test`       | checks the `oci` image in podman containers without systemd                                                                              |
-| `lima-test`      | boots the Lima image and checks it                                                                                                       |
-| `iso-test`       | boots a live ISO with _systemd-vmspawn_                                                                                                  |
-| `vm-test`        | boots the VM image of an edition with _systemd-vmspawn_                                                                                  |
-| `repro-check`    | builds twice and compares the outputs, see [Testing#Reproducibility](testing.md#reproducibility)                                         |
-| `lint`           | runs the pre-commit hooks, _shellcheck_, _shfmt_, _ruff_, _yamllint_, _hadolint_ and a mkosi check of every output and edition           |
-| `manifest-diff`  | lists the package changes between two builds                                                                                             |
-| `sbom`           | writes the SPDX SBOM of a package manifest, see [SBOM](#sbom)                                                                            |
+| Command          | Purpose                                                                                        |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| `build`          | runs `./build.sh --container` as root, `build pkg` builds [local packages](#local-packages)    |
+| `boot-check`     | boots an image with _systemd-nspawn_, see [Testing](testing.md)                                |
+| `distrobox-test` | checks the image in a box                                                                      |
+| `oci-test`       | checks the `oci` image in podman                                                               |
+| `lima-test`      | boots and checks the Lima image                                                                |
+| `iso-test`       | boots a live ISO with _systemd-vmspawn_                                                        |
+| `vm-test`        | boots a VM image with _systemd-vmspawn_                                                        |
+| `repro-check`    | builds twice and compares, see [Testing#Reproducibility](testing.md#reproducibility)           |
+| `lint`           | pre-commit, _shellcheck_, _shfmt_, _ruff_, _yamllint_, _hadolint_ and a mkosi check per output |
+| `manifest-diff`  | package changes between two builds                                                             |
+| `sbom`           | see [SBOM](#sbom)                                                                              |
 
-_podman_ and _distrobox_ come from the host system, because rootless podman needs the `newuidmap` wrappers of the system.
+_podman_ and _distrobox_ come from the host, because rootless podman needs its `newuidmap` wrappers.
 
-To build without the development shell, install the `mkosi` package (version 27 or later) on an Arch-based host. The other build tools come from the mkosi tools tree, see [Tools tree](#tools-tree). The host also needs `curl`, `gnupg`, `git` and `zstd` for the chaotic keyring and the build time stamp. All builds need root, because mkosi, loop devices and the mounts of the Lima disk need it.
+Without the development shell:
 
-On hosts without the Arch tools, such as NixOS, build inside the builder container, see [Builder container](#builder-container).
+- Arch-based host with `mkosi` 27 or later, `curl`, `gnupg`, `git` and `zstd`.
+- Other build tools come from the [Tools tree](#tools-tree).
+- All builds need root.
+- On NixOS and other non-Arch hosts, use the [Builder container](#builder-container).
 
 ## Configuration
 
 ### Local settings
 
-To change settings only on this machine, copy `mkosi.local.conf.example` to `mkosi.local.conf`, for example to set another kernel or `Incremental=no`. Git ignores the file. Options on the command line win over it, and it wins over `mkosi.conf`.
-
-Environment variables of the build and the tests go into `.env.local`, a copy of `.env.local.example`, which lists them all. `build`, `./build.sh`, `iso-test` and `vm-test` read it. The shell wins over the file. Lines are `KEY=value`, without expansion. Git ignores the file.
+- `mkosi.local.conf` (from `mkosi.local.conf.example`): local mkosi settings such as `Incremental=no`. It overrides `mkosi.conf`, the command line overrides it.
+- `.env.local` (from `.env.local.example`): `KEY=value` lines for `build`, `./build.sh`, `iso-test` and `vm-test`. The shell overrides it.
+- Git ignores both.
 
 ### Repositories
 
-The build repositories are in `mkosi.sandbox/etc/pacman.conf`, in the Garuda order: _garuda_, _core_, _extra_, _multilib_, _chaotic-aur_. The mirror is in `mkosi.sandbox/etc/pacman.d/mirrorlist`, with `geo.mirror.pkgbuild.com` as a second server for a package that the Garuda mirror lists but has not synced yet. mkosi ignores its `Mirror=` setting when this file exists.
-
-`build.sh` downloads the chaotic keyring and mirrorlist into `mkosi.sandbox/` on the first run, because they are not in the Arch repositories. Git ignores them. Before it uses them, it checks their package signatures against the chaotic-aur signing key, whose fingerprint is pinned as `CHAOTIC_KEY` in `lib/chaotic.sh`. The public key itself is vendored as `ci/chaotic-key.asc`, so the build needs no keyserver.
+- Repositories: `mkosi.sandbox/etc/pacman.conf`, order _garuda_, _core_, _extra_, _multilib_, _chaotic-aur_.
+- Mirror: `mkosi.sandbox/etc/pacman.d/mirrorlist`, with `geo.mirror.pkgbuild.com` as fallback. mkosi ignores `Mirror=` while this file exists.
+- The chaotic keyring and mirrorlist are downloaded into `mkosi.sandbox/` and verified against `CHAOTIC_KEY` in `lib/chaotic.sh` and `ci/chaotic-key.asc`.
 
 ### Local packages
 
-Packages built locally, for example a `garuda-hooks` that is not in the repository yet, go into `mkosi.packages/` in the checkout as `*.pkg.tar.zst` files. Git ignores the directory. mkosi serves them as the repository `[mkosi]`, which `mkosi.sandbox/etc/pacman.conf` includes before all others, so they replace the repository versions, also older or equal ones.
+`*.pkg.tar.zst` files in `mkosi.packages/` form the first repository `[mkosi]` and win over any repository version.
 
-- They only replace packages a layer installs anyway. A new package also needs an entry in `Packages=`.
-- A layer whose package database lists one of them is rebuilt when the file changes, and so are the layers above it. `build.sh` logs the local packages on every build.
-- The package check still compares with the repositories. Once the repository has a newer version, the layer is rebuilt on every build and gets the local package again, so remove it from `mkosi.packages/` then.
+- New packages also need a `Packages=` entry.
+- Remove a file once the repository has a newer version, or its layer rebuilds on every build.
 
 ```console
 $ cp ~/pkgbuilds/garuda-hooks/garuda-hooks-2.16.1-2-any.pkg.tar.zst mkosi.packages/
@@ -57,17 +59,17 @@ $ build iso mokka
 
 #### Build with cpb
 
-`build pkg` builds packages of a pkgbuilds repository with [cpb](https://gitlab.com/garuda-linux/tools/chaotic-portable-builder) into `mkosi.packages/`. It runs as the user, not in the builder container:
+`build pkg` builds pkgbuilds with [cpb](https://gitlab.com/garuda-linux/tools/chaotic-portable-builder) into `mkosi.packages/`:
 
 ```console
 $ build pkg build garuda-hooks calamares-garuda
 $ build iso mokka
 ```
 
-- The pkgbuilds repository is `--pkgbuilds <dir>`, else `$GARUDA_PKGBUILDS`, else `../pkgbuilds`. Uncommitted PKGBUILD changes are built.
-- `cpb` comes from `PATH`, else from the pkgbuilds devshell. It needs a terminal and _podman_.
-- cpb runs in `localhost/garuda-local-pkg-builder`: the cpb builder plus _garuda_ and _chaotic-aur_, with the keyring from `mkosi.sandbox/`.
-- Each call starts with an empty cpb repository, so packages from earlier calls are not available as build dependencies. Build them in one call instead.
+- Repository: `--pkgbuilds <dir>`, else `$GARUDA_PKGBUILDS`, else `../pkgbuilds`. Uncommitted changes are built.
+- `cpb` comes from `PATH`, else the pkgbuilds devshell. It needs a terminal and _podman_.
+- Runs in `localhost/garuda-local-pkg-builder`.
+- Build dependent packages in one call.
 - `build pkg list`, `build pkg rm <pkgname>...` and `build pkg clean` manage `mkosi.packages/`.
 
 #### Build from a local checkout
@@ -76,13 +78,10 @@ $ build iso mokka
 $ build pkg build --src ../garuda-dr460nized garuda-dr460nized-git
 ```
 
-- The source entry matching the checkout's `origin` remote is replaced by a tarball of the working tree, `.git` included. Its checksums become `SKIP`.
-- The version stays the one of the PKGBUILD.
-- For archives other than GitLab ones, set the extracted directory name with `--dir <name>` if the warning shows a wrong guess.
+- The source matching `origin` becomes a tarball of the working tree with `SKIP` checksums.
+- For non-GitLab archives, set the extracted directory with `--dir <name>` if the warning guesses wrong.
 
 ## Usage
-
-Give `build.sh` the output and, for an ISO or a VM image, the edition:
 
 ```console
 # ./build.sh distrobox
@@ -93,48 +92,46 @@ Give `build.sh` the output and, for an ISO or a VM image, the edition:
 # ./build.sh uki
 ```
 
-In the development shell, `build` runs the same in the builder container:
+`build` runs the same in the builder container:
 
 ```console
 $ build iso dr460nized
 ```
 
-`build` also takes several editions, separated by commas, or `all` for every edition. It runs one build per edition, continues after a failed one and prints a summary at the end. The shared layers are built once. `--test`, `--openqa` and `--virt` need a single edition:
+`build` takes comma-separated editions or `all`. It continues after a failed edition and prints a summary. `--test`, `--openqa` and `--virt` need a single edition:
 
 ```console
 $ build iso mokka,gnome
 $ build vm all
 ```
 
-Arguments after the output and the edition go to mkosi unchanged. For example, to build with another kernel:
+Further arguments go to mkosi unchanged:
 
 ```console
 # ./build.sh lima -E KERNEL=linux-lts
 ```
 
-Supported kernels have a `mkosi.images/root/mkosi.conf.d/kernel-<kernel>.conf` file. The build stops with an error for any other value.
+A kernel needs a `mkosi.images/root/mkosi.conf.d/kernel-<kernel>.conf` file.
 
 ### Options
 
 Options go before the output name:
 
-| Option                    | Effect                                                                                                                                                                  |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--fresh`                 | rebuilds every layer and installs all packages again                                                                                                                    |
-| `--rebuild-layer <layer>` | rebuilds the layer and every layer above it, can be given more than once                                                                                                |
-| `--refresh-keys`          | downloads the chaotic keyring and mirrorlist again                                                                                                                      |
-| `--container`             | runs the build in the builder container                                                                                                                                 |
-| `--rebuild-builder`       | builds the builder container image again (with `--container`)                                                                                                           |
-| `--explain`               | prints which layers a build would reuse or rebuild and why, then stops                                                                                                  |
-| `--test`, `--test=<opts>` | `build` only: tests the new image after the build, see [Testing](testing.md#from-build)                                                                                 |
-| `--openqa`                | `build` only, `iso`: runs openQA on the new ISO, see [Testing](testing.md#from-build)                                                                                   |
-| `--virt`, `--virt=<opts>` | `build` only, `iso` and `vm`: starts the new image as a libvirt domain, see [Testing](testing.md#libvirt)                                                               |
-| `--tag`, `--tag=<name>`   | `build` only, `oci` and `distrobox`: imports the image into rootless podman and, with _sudo_, the docker daemon as `<name>`, default `localhost/garuda-<output>:latest` |
-| `--notify`                | `build` only: a desktop notification with the result and the duration when the build and its tests end, also with `NOTIFY=1`. Goes first, also before `test`            |
+| Option                    | Effect                                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `--fresh`                 | rebuilds every layer                                                                                            |
+| `--rebuild-layer <layer>` | rebuilds the layer and those above, repeatable                                                                  |
+| `--refresh-keys`          | downloads the chaotic keyring and mirrorlist again                                                              |
+| `--container`             | runs the build in the builder container                                                                         |
+| `--rebuild-builder`       | rebuilds the builder container image (with `--container`)                                                       |
+| `--explain`               | prints which layers would be reused or rebuilt, then stops                                                      |
+| `--test`, `--test=<opts>` | `build` only: tests the new image, see [Testing](testing.md#from-build)                                         |
+| `--openqa`                | `build` only, `iso`: runs openQA, see [Testing](testing.md#from-build)                                          |
+| `--virt`, `--virt=<opts>` | `build` only, `iso` and `vm`: starts a libvirt domain, see [Testing](testing.md#libvirt)                        |
+| `--tag`, `--tag=<name>`   | `build` only, `oci` and `distrobox`: imports into podman and docker, default `localhost/garuda-<output>:latest` |
+| `--notify`                | `build` only: desktop notification at the end, also with `NOTIFY=1`. Goes first, also before `test`             |
 
-The layers are `base`, `root`, `desktop`, `live`, `drivers` and `live-initrd`, see [Incremental builds](#incremental-builds).
-
-`--explain` makes the same decision as a build: stamps, local packages and the package check, which syncs the repository databases. It builds and removes nothing:
+Layers: `base`, `root`, `desktop`, `live`, `drivers`, `live-initrd`.
 
 ```console
 $ build --explain iso mokka
@@ -145,20 +142,20 @@ $ build --explain iso mokka
 
 ### Timings
 
-Every build ends with a table of its steps, also after a failure: the keyring fetch, the package check, each mkosi image (from the `‣ [<image>]` prefix of mkosi's log lines), the post-build steps and, for an ISO, each erofs image with its compression. The erofs images are made in parallel, so their times overlap. A build stopped with Ctrl+C or `SIGTERM` prints no table. mkosi's output goes through a pipe for this, so it has no colors.
+Every build ends with a table of step durations.
 
 ### Cleaning up
 
-`build.sh clean` removes build files by level. Each level includes the ones before it:
+`build.sh clean <level>` removes build files. Each level includes the previous ones:
 
-| Level    | Removes                                                                                                                                      |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `old`    | images of older versions, which no link such as `garuda-mokka.iso` points to, and the `repro-check` copies                                   |
-| `layers` | the layer outputs, erofs images, the OCI base blob and stamps, also of layers that no longer exist. The next build installs the layers again |
-| `caches` | mkosi's incremental caches, keyring and repository metadata                                                                                  |
-| `all`    | the downloaded packages, _shim_, the tools tree, `mkosi.workspace/` and the chaotic keyring and mirrorlist                                   |
+| Level    | Removes                                                                                         |
+| -------- | ----------------------------------------------------------------------------------------------- |
+| `old`    | older image versions, `repro-check` copies                                                      |
+| `layers` | layer outputs, erofs images, the OCI base blob and stamps                                       |
+| `caches` | mkosi's incremental caches, keyring and repository metadata                                     |
+| `all`    | downloaded packages, _shim_, the tools tree, `mkosi.workspace/`, chaotic keyring and mirrorlist |
 
-It lists the paths with their sizes and asks before it removes them. `--yes` skips the question. The current images, `mkosi.cache/qemu` (the test VMs) and `mkosi.packages/` stay at every level.
+`--yes` skips the question. Current images, `mkosi.cache/qemu` and `mkosi.packages/` are always kept.
 
 ```console
 $ build clean layers
@@ -166,105 +163,99 @@ $ build clean layers
 
 ### Shell completion
 
-`completions/` has completion for `build` and `./build.sh`: outputs, editions, options, layers and clean levels, and for `build` also `build test` and `build pkg`. `nix develop` loads the bash file. direnv passes only environment variables to the shell, not completions, so with direnv link the file once:
+`nix develop` loads the bash completion from `completions/`. With direnv, link it once (fish, then bash):
 
 ```console
 $ ln -s "$PWD/completions/build.fish" ~/.config/fish/completions/build.fish
 $ ln -s "$PWD/completions/build.bash" ~/.local/share/bash-completion/completions/build
 ```
 
-The first line is for fish, the second for bash with _bash-completion_.
-
 ### Results
 
-The results are in the `mkosi.output/` directory:
+In `mkosi.output/`:
 
-| File                                                   | Content                                                                    |
-| ------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `garuda-distrobox/`, `garuda-oci/`                     | OCI image directories, `base` as the shared first _zstd_ layer             |
-| `garuda-lima-<version>.qcow2`                          | disk image, systemd-boot with UKIs (UEFI only), Garuda btrfs layout        |
-| `garuda-<edition>-<kernel>-<version>.iso`              | live ISO for UEFI, USB stick and CD, with `.sha256` and `.manifest` files  |
-| `garuda-vm-<edition>-<version>.qcow2`                  | installed system of an edition for virt-manager, see [VM image](#vm-image) |
-| `garuda-<kernel>-<version>.efi`, `...-eac.efi`         | generic UKIs with `.sha256` files, see [Generic UKI](#generic-uki)         |
-| `garuda-<edition>.iso`, `garuda-lima.qcow2`            | links to the newest build                                                  |
-| `<output>.manifest`, `garuda-<edition>.iso.manifest`   | JSON package list written by mkosi, under a name without version           |
-| `<output>.spdx.json`, `garuda-<edition>.iso.spdx.json` | SPDX 2.3 SBOM of the packages, see [SBOM](#sbom)                           |
-| `base/`, `root/`, `desktop/`, `live/`, `drivers/`      | the layer trees                                                            |
+| File                                                   | Content                                       |
+| ------------------------------------------------------ | --------------------------------------------- |
+| `garuda-distrobox/`, `garuda-oci/`                     | OCI image directories                         |
+| `garuda-lima-<version>.qcow2`                          | Lima disk image, UEFI only                    |
+| `garuda-<edition>-<kernel>-<version>.iso`              | live ISO with `.sha256` and `.manifest` files |
+| `garuda-vm-<edition>-<version>.qcow2`                  | see [VM image](#vm-image)                     |
+| `garuda-<kernel>-<version>.efi`, `...-eac.efi`         | see [Generic UKI](#generic-uki)               |
+| `garuda-<edition>.iso`, `garuda-lima.qcow2`            | links to the newest build                     |
+| `<output>.manifest`, `garuda-<edition>.iso.manifest`   | JSON package list                             |
+| `<output>.spdx.json`, `garuda-<edition>.iso.spdx.json` | SPDX 2.3 SBOM, see [SBOM](#sbom)              |
+| `base/`, `root/`, `desktop/`, `live/`, `drivers/`      | the layer trees                               |
 
-`<version>` is the `VERSION` environment variable, the date of the build as `YYYYMMDD` by default. An ISO build removes the older ISOs of the same edition and kernel with their `.manifest`, `.sha256` and `.spdx.json` files, so one ISO per edition stays. The raw disk image of Lima and the VM image is removed once its qcow2 exists. The qcow2 images are compressed with _zstd_, which QEMU reads from version 5.1 on.
+- `<version>` is `VERSION`, default the build date as `YYYYMMDD`.
+- An ISO build removes older ISOs of the same edition and kernel.
+- qcow2 images need QEMU 5.1 or later.
 
 ### Image tools
 
-The `build` command of the development shell has these commands for the built images:
+| Command                                          | Effect                                                                                          |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `build ls`                                       | current images with version, age and size                                                       |
+| `build which <package>`                          | configuration lines naming the package and its version per image                                |
+| `build shell base\|root\|desktop [-- command]`   | shell in a layer tree with `systemd-nspawn --ephemeral`. `desktop` is the last built edition    |
+| `build diff <edition> [old] [new]`               | package changes between ISO versions, see [Testing#Package changes](testing.md#package-changes) |
+| `build verify <edition> [--version=<v>]`         | checks the ISO checksum and its Secure Boot signatures                                          |
+| `build flash <edition> <device> [--version=<v>]` | writes the ISO to a USB stick                                                                   |
 
-| Command                                          | Effect                                                                                                                                        |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `build ls`                                       | the current images with version, age, size and the number of older versions                                                                   |
-| `build which <package>`                          | the configuration lines that name the package, and its version in every current image, also when only a dependency pulls it in                |
-| `build shell base\|root\|desktop [-- command]`   | a root shell or a command in a layer tree with `systemd-nspawn --ephemeral`. Changes are gone on exit. `desktop` holds the last built edition |
-| `build diff <edition> [old] [new]`               | the package changes between two ISO versions, default the two newest, see [Testing#Package changes](testing.md#package-changes)               |
-| `build verify <edition> [--version=<v>]`         | checks the ISO against its `.sha256` file and the Secure Boot signatures on its ESP                                                           |
-| `build flash <edition> <device> [--version=<v>]` | writes the ISO to a USB stick, see below                                                                                                      |
-
-`build flash` refuses partitions, disks with a mounted filesystem or active swap, which includes the system disk, and disks smaller than the ISO. It shows the disk, warns when it is neither removable nor on USB, and asks before it writes. `--yes` skips the question:
+`build flash` refuses partitions, disks in use and too small disks. `--yes` skips the question:
 
 ```console
 $ build flash gnome /dev/sdb
 ```
 
-After mkosi has built the layers, `build.sh` checks that every unit enabled in one of the preset files of this repository exists in the image. _systemctl preset-all_ skips unknown units without a message, so a typo or a renamed unit would otherwise leave a service off. The build stops and names the unit and the preset file.
+The build stops if a preset enables a unit missing from the image.
 
 ## VM image
 
-`./build.sh vm <edition>` builds the installed system of an edition as a qcow2 disk for virt-manager and other QEMU front ends, and as a base for tests inside it. It is the `desktop` layer of the edition, shared with its ISO build, without the `live` and `drivers` layers, on the disk layout of the Lima image (`mkosi.profiles/vm`). `lib/vm.sh` does on the image what Calamares does on an install:
+`./build.sh vm <edition>` builds the installed edition as a qcow2 (`mkosi.profiles/vm`). `lib/vm.sh` sets up:
 
-- the Garuda btrfs subvolumes, `/.snapshots` for snapper, fstab, the ESP of 2 GiB at `/efi`, _systemd-boot_ with UKIs and the kernel options of the edition's `bootloader.conf`, for example the TTY colours of mokka,
-- the user `garuda` with the default groups of the edition's `users.conf` and sudo through `wheel`. The password is `garuda`. A notification after the first login asks to change it, once. The password is not expired, because plasmalogin hangs on the password change of an expired one,
-- locale `en_US.UTF-8`, keymap `us`, time zone UTC, hostname `garuda-<edition>`,
-- `pacman-init.service` makes the pacman keyring on the first boot, which postcfg of Calamares does on installs.
+- Garuda btrfs subvolumes, a 2 GiB ESP at `/efi`, _systemd-boot_ with UKIs and the options of the edition's `bootloader.conf`
+- user `garuda`, password `garuda`, sudo through `wheel`
+- locale `en_US.UTF-8`, keymap `us`, time zone UTC, hostname `garuda-<edition>`
+- `pacman-init.service` creates the pacman keyring on the first boot
 
-The disk has a virtual size of 40 GB and stays small as a file. On every boot, _systemd-repart_ grows the root partition and its btrfs to the end of the disk (`/usr/lib/repart.d/50-root.conf`), so a disk made larger with `qemu-img resize` is used on the next boot. Create the VM in virt-manager with _Import existing disk image_ and UEFI firmware, or try it with `vm-test`, see [Testing#VM image](testing.md#vm-image). The image has no graphics drivers of the hardware detection, because the open drivers of QEMU's virtual graphics are enough. It has `garuda-hardware-profile-vm`, which the hardware detection installs on a VM, so _spice-vdagent_ (clipboard) and the QEMU guest agent run in virt-manager.
+Usage:
+
+- Virtual size 40 GB. Root grows on boot (`/usr/lib/repart.d/50-root.conf`), so `qemu-img resize` works.
+- In virt-manager use _Import existing disk image_ and UEFI firmware. Or use `vm-test`, see [Testing#VM image](testing.md#vm-image).
 
 ## Generic UKI
 
-`./build.sh uki` packs the kernel of the `root` layer and its no-hostonly fallback initramfs (`/boot/initramfs-<kernel>-fallback.img`, built by _dracut-install-garuda_ with the hooks of installed systems) into two UKIs with _ukify_ (`lib/uki.sh`). The initramfs is not tied to one machine, so the UKIs boot any install, and they are the signed base for the rescue and Easy Anti-Cheat entries of installed systems. With `SB_KEY` and `SB_CERT` set, both are signed, see [Signing](#signing).
+`./build.sh uki` packs the `root` kernel and `/boot/initramfs-<kernel>-fallback.img` into two UKIs (`lib/uki.sh`) that boot any install. See [Signing](#signing).
 
 | UKI                                 | Menu title                        | Command line                                                                                                                                                             |
 | ----------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `garuda-<kernel>-<version>.efi`     | `<PRETTY_NAME> (generic)`         | `rw rootflags=subvol=@,x-systemd.device-timeout=0 luks.crypttab=no rd.modules_load=vfat`                                                                                 |
 | `garuda-<kernel>-<version>-eac.efi` | `<PRETTY_NAME> (Easy Anti-Cheat)` | the same, plus `lockdown=integrity module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1 intel_iommu=on iommu.passthrough=0 lsm=landlock,lockdown,yama,integrity,bpf` |
 
-Both command lines are embedded as a `.cmdline` section and covered by the signature, so under Secure Boot _systemd-stub_ ignores options from the boot entry or the menu editor. They carry no `root=`, because every install has its own root UUID. Instead, _systemd-gpt-auto-generator_ in the initramfs finds the root partition by its x86-64 root partition type on the disk of the ESP that _systemd-boot_ started from, and opens a LUKS root partition as well. Calamares gives the root partition that type with _Erase disk_, see [Installer](installer.md#installation-process). `rootflags=subvol=@` selects the root subvolume of the Garuda layout.
-
-On an encrypted install, _systemd-gpt-auto-generator_ opens the root container as `/dev/mapper/root`, while the normal UKIs open it as `luks-<UUID>` from `rd.luks.uuid=`. The installed system therefore has to work under either name:
-
-- `luks.crypttab=no` keeps `/etc/crypttab` from opening the container a second time. Calamares also writes `nofail` there.
-- Calamares names the file systems in `/etc/fstab` by their own `UUID=`, not by the mapper path, see [Installer#Encryption](installer.md#encryption). Installs from before that change still name them `/dev/mapper/luks-…`, and the generic UKIs end in emergency mode on them.
-- `x-systemd.device-timeout=0` lets the passphrase prompt wait. Without it, the root device job timed out after 90 s and the boot ended in emergency mode.
-
-The kernel of a generic UKI rarely matches the modules of the installed kernel in `/usr/lib/modules`. After switch-root only the modules loaded from the initramfs are there, so `rd.modules_load=vfat` loads the module of the ESP. Without it, mounting `/efi` failed. Other missing modules, such as `zram`, leave the boot degraded. Tested on a LUKS install with Secure Boot on in December 2026.
-
-The Easy Anti-Cheat UKI runs the kernel in lockdown integrity mode with signed modules only, so locally built DKMS modules do not load under it and hibernation is off. `intel_iommu=on` is ignored on AMD, where the IOMMU is on by default.
-
-The older pair of the same kernel is removed, and `garuda-<kernel>.efi` and `garuda-<kernel>-eac.efi` link to the newest.
-
-Installed systems get the signed UKIs from the `garuda-uki` pacman package of [pkgbuilds](https://gitlab.com/garuda-linux/pkgbuilds), which adds them to the _systemd-boot_ menu with `bootctl link`.
+- Under Secure Boot, extra command line options are ignored.
+- No `root=`. The root needs the x86-64 root partition type, see [Installer](installer.md#installation-process).
+- An encrypted root opens as `/dev/mapper/root`.
+- Installs with `/dev/mapper/luks-…` in `/etc/fstab` end in emergency mode. Use `UUID=`, see [Installer#Encryption](installer.md#encryption).
+- Missing modules such as `zram` leave the boot degraded.
+- The EAC UKI loads no DKMS modules and disables hibernation.
+- `garuda-<kernel>.efi` and `garuda-<kernel>-eac.efi` link to the newest pair.
+- Installed systems get them from `garuda-uki` of [pkgbuilds](https://gitlab.com/garuda-linux/pkgbuilds).
 
 ## Signing
 
-With `SB_KEY` and `SB_CERT` set, `build.sh` signs the boot chain of the ISO and the generic UKI. Without them, both are built unsigned:
+With `SB_KEY` and `SB_CERT` set, `build.sh` signs the ISO boot chain and the generic UKI.
 
-| Variable     | Content                                                                                                                                  |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `SB_KEY`     | PEM private key file, or a `pkcs11:` URI of a YubiKey or HSM, used through the OpenSSL `pkcs11` provider                                 |
-| `SB_CERT`    | PEM certificate of the key, the signing certificate                                                                                      |
-| `SB_CA_CERT` | PEM certificate of the CA that issued `SB_CERT`, optional. Machines enroll this one, so the signing key rotates without a new enrollment |
+| Variable     | Content                                                     |
+| ------------ | ----------------------------------------------------------- |
+| `SB_KEY`     | PEM private key file, or a `pkcs11:` URI                    |
+| `SB_CERT`    | PEM signing certificate                                     |
+| `SB_CA_CERT` | optional PEM CA certificate of `SB_CERT`, the one to enroll |
 
 ```console
 # SB_KEY=/path/to/signer.key SB_CERT=/path/to/signer.crt SB_CA_CERT=/path/to/ca.crt ./build.sh iso mokka
 ```
 
-To make a test CA and signing key for local builds, run the commands below. In production, the CA key stays offline and only the signing key is used by the builds:
+Test CA and signing key:
 
 ```console
 $ openssl req -new -x509 -newkey rsa:4096 -nodes -days 7300 -subj "/CN=Garuda test CA/" \
@@ -274,15 +265,14 @@ $ printf 'basicConstraints=CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage
 $ openssl x509 -req -in signer.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 3650 -extfile signer.ext -out signer.crt
 ```
 
-A single self-signed certificate works as well, set as `SB_CERT` without `SB_CA_CERT`. It is then enrolled itself, and a new key means a new enrollment on every machine. `build.sh` stops before the build when `SB_CERT` is not issued by `SB_CA_CERT` or `SB_KEY` does not belong to `SB_CERT`.
-
-The builder container mounts the files at their own paths. A `pkcs11:` key needs the token, so it only works for builds on the host. The `build` command of the development shell passes the variables through _sudo_. For the boot chain and the ESP layout, see [Architecture#Secure Boot](architecture.md#secure-boot).
+- A self-signed `SB_CERT` without `SB_CA_CERT` also works. A new key then needs a new enrollment on every machine.
+- `build.sh` stops when `SB_CERT` is not issued by `SB_CA_CERT` or does not match `SB_KEY`.
+- `pkcs11:` keys only work for builds on the host.
+- Boot chain and ESP layout: [Architecture#Secure Boot](architecture.md#secure-boot).
 
 ## Incremental builds
 
-`build.sh` reuses every layer whose inputs did not change. mkosi cannot do this itself for layers built on another layer: it turns `Incremental=` off for images with `BaseTrees=`, so only the `base` layer has a package snapshot of its own.
-
-Each layer output therefore gets a stamp in `mkosi.output/.stamps/`: a hash of the files of the layer (with only the profile of the current edition), `mkosi.conf`, `mkosi.conf.d/`, `mkosi.local.conf`, `mkosi.sandbox/` without the downloaded chaotic keyring and mirrorlist, `mkosi.shared/`, the extra mkosi arguments, the mkosi version and the stamp of the layer below. A `KERNEL=` argument, such as the `linux-lts` of xfce, only goes into the stamp of `root`, so xfce shares `base` with the other editions. For example, after a mokka build, a dr460nized build reuses `base`, `root` and `drivers` and rebuilds only the edition layers. For each layer, from the bottom up, `build.sh` decides:
+`build.sh` reuses every layer whose stamp in `mkosi.output/.stamps/` did not change.
 
 ```mermaid
 flowchart TD
@@ -303,20 +293,16 @@ flowchart TD
   key -- no --> erofs_new
 ```
 
-mkosi 27 builds every sub-image an output depends on, also when its tree exists. `build.sh` therefore hides the reused layers from mkosi: it sets `GARUDA_BUILD_<LAYER>=1` only for the layers to rebuild, for example `GARUDA_BUILD_LIVE_INITRD` for `live-initrd`. Each layer's `mkosi.conf` matches on its variable, and its `Dependencies=` are in `mkosi.conf.d/00-dependency.conf`, which matches on the variable of the layer below. The output profiles set no `Dependencies=`, so mkosi uses every layer that matched. Reused layers stay in `mkosi.output/`, where the `BaseTrees=` of the layers above find them.
+`build.sh` sets `GARUDA_BUILD_<LAYER>=1` (for example `GARUDA_BUILD_LIVE_INITRD`) only for layers to rebuild. `Dependencies=` are in `mkosi.conf.d/00-dependency.conf`.
 
 > [!NOTE]
 > `mkosi summary` and `mkosi build` without these variables see no layers. Pass them with `--environment`, as `scripts/lint.sh` does.
 
-The erofs images live in `mkosi.output/.erofs/`. Their key is the layer stamp plus the erofs options, so `ISO_COMPRESSION=fast` and `max` do not share them. The image of `root`, the largest layer, is made once for all editions. The `drivers` layer is built once as well, but its image depends on the `desktop` layer and is made for each edition, see [Architecture](architecture.md). A rebuild of a layer, by any output, removes its erofs image, because a rebuild for package updates keeps the stamp.
-
-The packed `base` layer of the OCI images lives in `mkosi.output/.oci-cache/`. Its key is the stamp of `base` plus the package list of the layer, so `build distrobox` and `build oci` pack `base` once.
-
-Downloaded packages stay in `mkosi.cache/packages/`.
+Caches: `mkosi.output/.erofs/`, `mkosi.output/.oci-cache/`, `mkosi.cache/packages/`.
 
 ### Package updates
 
-Before it decides on the layers, `build.sh` syncs the repository databases in the tools tree and checks each layer for packages with a newer version (`pacman -Qu` on the pacman database of the layer output). A layer with updates is rebuilt with every layer above it. The build log names the layer and the first packages:
+A layer with package updates is rebuilt with every layer above:
 
 ```
 ==> Rebuilding the live layer: 1 packages with updates (calamares-garuda)
@@ -335,52 +321,45 @@ flowchart LR
   qu -->|none| reuse[reuse the layer]
 ```
 
-- The sync goes into mkosi's own metadata cache (`mkosi.cache/<key>~main.metadata.cache`). mkosi 27 syncs the databases only when one of its incremental caches is out of date, so it would otherwise install the old versions again.
-- `base` and `live-initrd` have an incremental cache of mkosi (`mkosi.cache/<key>~<layer>.cache`), which mkosi reuses as long as the configuration is the same. `build.sh` removes it when it has package updates or the layer is named with `--rebuild-layer`.
-- `live-initrd` is a cpio archive without a pacman database, so the check uses its mkosi cache tree. A layer without a database to check is rebuilt.
-- The sync needs the network. A build that cannot sync stops.
-- The first build has no mkosi keyring yet, so it skips the check and builds every layer. The same holds for a CI job that starts without `mkosi.cache/`.
+- The check needs the network.
+- The first build skips the check and builds every layer.
 
 > [!NOTE]
-> The check sees only versions. A package rebuilt under the same version needs `--rebuild-layer`, for example `./build.sh --rebuild-layer drivers iso mokka`. The driver packages that the `drivers` layer downloads into its local repository instead of installing them are checked by their file names: a newer version in the repositories rebuilds the layer.
+> The check sees only versions. A package rebuilt under the same version needs `--rebuild-layer`, for example `./build.sh --rebuild-layer drivers iso mokka`.
 
 ## Compression
 
-The `ISO_COMPRESSION` environment variable sets the compression of the erofs layer images:
+`ISO_COMPRESSION` sets the compression of the erofs layer images:
 
 | Value            | Compression                   | Use                                                   |
 | ---------------- | ----------------------------- | ----------------------------------------------------- |
-| `fast` (default) | lz4                           | local builds, quick to make                           |
+| `fast` (default) | lz4                           | local builds                                          |
 | `balanced`       | zstd level 3, 64 KiB clusters | the continuous integration, see [CI#Jobs](ci.md#jobs) |
-| `max`            | zstd level 19, 1 MiB clusters | releases                                              |
-
-`max` makes the smallest ISO and takes much longer to build. All three read fast in the live session. On the 3 GB `/usr` of the `root` layer (November 2026), lz4 took 1.6 s for 1827 MiB, zstd level 3 took 3.6 s for 1510 MiB, and levels 6 and 9 saved only 2 % more at three to five times the time. Level 19 with 1 MiB clusters took 287 s for 1346 MiB, level 22 gave the same size. `max` has no deduplication, fragments or tail packing: with these options _mkfs.erofs_ 1.9.4 compresses on one thread and wrote under 100 MiB in 15 minutes. To build a release-size ISO locally:
+| `max`            | zstd level 19, 1 MiB clusters | releases, much slower                                 |
 
 ```console
 # ISO_COMPRESSION=max ./build.sh iso mokka
 ```
 
-The `build` command of the development shell passes `VERSION` and `ISO_COMPRESSION` through _sudo_, so `ISO_COMPRESSION=max build iso mokka` works as well.
+`build` passes `VERSION` and `ISO_COMPRESSION` through _sudo_.
 
 ## Reproducible builds
 
-Every timestamp in the images is `SOURCE_DATE_EPOCH`, by default the time of the last Git commit. mkosi clamps the file times of the layers and of the live initrd to it, and `build.sh` uses it for the erofs images (file times and a UUID derived from the layer name), the FAT image of the EFI boot loader and the file dates and volume dates of the ISO. As a result, the ISO assembly gives the same bytes for the same layers. Set `SOURCE_DATE_EPOCH` in the environment of `build.sh` to use another time. The `build` command of the development shell does not pass it on, because the Nix shell sets it to `315532800` (1980).
+All timestamps are `SOURCE_DATE_EPOCH`, default the last commit time. `build` does not pass it on.
 
 > [!NOTE]
 > Reused layers keep the time of the build that made them. For an ISO that a second, independent build reproduces, build with `--fresh` from a clean commit. `repro-check` builds twice and compares the results, see [Testing#Reproducibility](testing.md#reproducibility).
 
-The first `repro-check` runs in November 2026 found the generic UKIs and the `drivers` layer identical after the fixes below, and these sources of differences in the layers:
-
-| File                                         | Cause                                                           | Fix                                                                                                                                                                                                        |
-| -------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/var/cache/ldconfig/aux-cache`              | inode numbers and ctimes of the build                           | `RemoveFiles=` in every image that installs packages. A postinstall script is too early, because later packages of the same output write the file again                                                    |
-| `/etc/garuda/garuda-config-agent/configs.db` | the _garuda-config-agent_ hook writes Python sets in hash order | `PYTHONHASHSEED=0` (`Environment=` and `PassEnvironment=` in `mkosi.conf`) fixes `base`. In `root` and `live` the `existing_files` list stays unordered until the sorted _garuda-config-agent_ is released |
-| `/opt/ght/gnupg/`                            | `pacman-key --init` made a new master key on every build        | a temporary keyring, `SigLevel = Never` for the driver repository                                                                                                                                          |
-| `/opt/ght/pkg/ght.{db,files}.tar.gz`         | _repo-add_ stamps the build time on the entries                 | repacked with sorted entries and `SOURCE_DATE_EPOCH`                                                                                                                                                       |
+| File                                         | Fix                                                                        |
+| -------------------------------------------- | -------------------------------------------------------------------------- |
+| `/var/cache/ldconfig/aux-cache`              | `RemoveFiles=` in every image that installs packages                       |
+| `/etc/garuda/garuda-config-agent/configs.db` | `PYTHONHASHSEED=0` (`Environment=` and `PassEnvironment=` in `mkosi.conf`) |
+| `/opt/ght/gnupg/`                            | a temporary keyring, `SigLevel = Never` for the driver repository          |
+| `/opt/ght/pkg/ght.{db,files}.tar.gz`         | repacked with sorted entries and `SOURCE_DATE_EPOCH`                       |
 
 ## SBOM
 
-`scripts/sbom.py` (`sbom` in the development shell) turns a package manifest into an SPDX 2.3 software bill of materials. `build.sh` writes one next to every manifest. Each pacman package becomes an SPDX package with a package URL, for example `pkg:alpm/garuda/acl@2.4.0-1?arch=x86_64`. The namespace is `garuda` for every package, because the manifest does not name the repository a package came from. License fields are `NOASSERTION`, because the manifest does not carry them. To write one for any manifest:
+`scripts/sbom.py` (`sbom` in the development shell) turns a package manifest into an SPDX 2.3 SBOM. `build.sh` writes one next to every manifest. Package URLs look like `pkg:alpm/garuda/acl@2.4.0-1?arch=x86_64`. License fields are `NOASSERTION`.
 
 ```console
 $ sbom mkosi.output/garuda-lima.manifest garuda-lima 20261107 >garuda-lima.spdx.json
@@ -388,35 +367,35 @@ $ sbom mkosi.output/garuda-lima.manifest garuda-lima 20261107 >garuda-lima.spdx.
 
 ## Tools tree
 
-mkosi builds a tree of Arch Linux tools in `mkosi.tools/` (`ToolsTree=` in `mkosi.conf`) and runs its own work with the tools from it: _pacman_, _systemd-repart_ and the file system tools. `build.sh` runs its steps after mkosi in the same tree, through `mkosi sandbox`: the Lima disk, the ISO assembly, the checks and the SBOM. Both therefore use the same tool versions, on every host.
+mkosi and `build.sh` use the Arch Linux tools in `mkosi.tools/` (`ToolsTree=` in `mkosi.conf`).
 
-The tree comes from the Arch Linux archive at the date in `ToolsTreeSnapshot=`, so tool versions only change when this date changes. Extra tools for `build.sh` are in `ToolsTreePackages=`. mkosi 27 rebuilds the tree only for `mkosi build` or with `--force`, so the package check runs `mkosi --force sandbox`, which rebuilds a missing or outdated tree before the check.
+- Versions come from the Arch Linux archive at `ToolsTreeSnapshot=`.
+- Extra tools go into `ToolsTreePackages=`.
+- The host must be Arch-based or the builder container.
 
 > [!NOTE]
-> Bump `ToolsTreeSnapshot=` now and then. The _archlinux-keyring_ in the tree only knows the packager keys of its date, and packages signed by a newer key fail their signature check.
-
-mkosi builds the tools tree with the _pacman_ of the host, so the host must be Arch-based or the builder container.
+> Bump `ToolsTreeSnapshot=` now and then. Packages signed by a packager key newer than the snapshot fail their signature check.
 
 ## Builder container
 
-The `--container` option builds the `ci/Containerfile` image with _podman_ if it is missing, and runs `build.sh` inside it, privileged and with the repository and `/dev` mounted. It is the same environment as the continuous integration:
+`--container` runs `build.sh` in the `ci/Containerfile` image, as CI does:
 
 ```console
 # ./build.sh --container iso mokka
 ```
 
-The image carries the SHA-256 hash of the `ci/Containerfile` it was built from as the label `org.garudalinux.image-builder.containerfile`. When the file has changed since, for example after a `git pull`, the `BUILDER_UPDATE` environment variable decides what happens before the build:
+When `ci/Containerfile` changed since the image was built, `BUILDER_UPDATE` decides:
 
-| Value           | Effect                                                                      |
-| --------------- | --------------------------------------------------------------------------- |
-| `ask` (default) | asks whether to rebuild the image, without a terminal it warns and keeps it |
-| `yes`           | rebuilds the image without asking                                           |
-| `no`            | keeps the image without checking                                            |
+| Value           | Effect                                                         |
+| --------------- | -------------------------------------------------------------- |
+| `ask` (default) | asks whether to rebuild, without a terminal it warns and keeps |
+| `yes`           | rebuilds without asking                                        |
+| `no`            | keeps the image without checking                               |
 
-An image from before the label counts as changed. `--rebuild-builder` always rebuilds. The `build` command of the development shell passes `BUILDER_UPDATE` through _sudo_.
+`--rebuild-builder` always rebuilds. `build` passes `BUILDER_UPDATE` through _sudo_.
 
 > [!NOTE]
-> On NixOS, mkosi cannot use the host tools. It looks for them in `/usr/bin`, and the NixOS _pacman-key_ only reads keyrings from its own store path.
+> On NixOS, mkosi cannot use the host tools.
 
 ## See also
 

@@ -1,14 +1,19 @@
 # image-builder
 
-image-builder builds Garuda Linux images with [mkosi](https://github.com/systemd/mkosi): a distrobox container image, a minimal OCI image for podman and docker, a disk image for Lima VM tests, and the edition live ISOs that garuda-tools _buildiso_ built before. It keeps the [iso-profiles](https://gitlab.com/garuda-linux/tools/iso-profiles) model of shared packages and files plus edition-specific parts, as mkosi layers and profiles.
+Builds Garuda Linux images with [mkosi](https://github.com/systemd/mkosi):
+
+- distrobox container image
+- minimal OCI image for podman and docker
+- Lima VM disk image
+- edition live ISOs
+
+It keeps the [iso-profiles](https://gitlab.com/garuda-linux/tools/iso-profiles) layout of shared and edition-specific parts as mkosi layers and profiles.
 
 ## Installation
 
-The repository has a Nix development shell with the build and test commands. Enter it with `nix develop`, or allow the `.envrc` file with [direnv](https://direnv.net/). See [Building#Installation](docs/building.md#installation) for building without Nix.
+Enter the Nix development shell with `nix develop`, or allow `.envrc` with [direnv](https://direnv.net/). Without Nix, see [Building#Installation](docs/building.md#installation).
 
 ## Usage
-
-In the development shell, build and test an image:
 
 ```console
 $ build distrobox
@@ -17,17 +22,15 @@ $ build iso mokka
 $ iso-test mokka
 ```
 
-`build` runs `build.sh` as root in the builder container from `ci/Containerfile`. On an Arch-based host with mkosi 27 or later, `build.sh` also runs directly:
+`build` runs `build.sh` as root in the builder container from `ci/Containerfile`. On an Arch-based host with mkosi 27 or later, run it directly:
 
 ```console
 # ./build.sh lima
 ```
 
-The results are in the `mkosi.output/` directory.
+Output goes to `mkosi.output/`.
 
 ## Documentation
-
-The pages in `docs/` describe how to operate image-builder:
 
 | Page                                       | Content                                                   |
 | ------------------------------------------ | --------------------------------------------------------- |
@@ -42,16 +45,16 @@ The pages in `docs/` describe how to operate image-builder:
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the development shell, checks and commit messages. Report security issues as described in [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## License
 
-image-builder is licensed under the GNU General Public License v3.0 or later (`GPL-3.0-or-later`), see [LICENSE](LICENSE).
+`GPL-3.0-or-later`, see [LICENSE](LICENSE).
 
 ## See also
 
 - [mkosi documentation](https://github.com/systemd/mkosi/blob/main/mkosi/resources/man/mkosi.1.md)
-- [KDE Linux](https://invent.kde.org/kde-linux/kde-linux), the reference for the mkosi layout
-- [archiso](https://gitlab.archlinux.org/archlinux/archiso), the reference for the hybrid ISO
-- [nspawn/mkosi-definitions](https://github.com/nspawn/mkosi-definitions), the source of the boot check, keyring, manifest and signing approach
+- [KDE Linux](https://invent.kde.org/kde-linux/kde-linux): mkosi layout reference
+- [archiso](https://gitlab.archlinux.org/archlinux/archiso): hybrid ISO reference
+- [nspawn/mkosi-definitions](https://github.com/nspawn/mkosi-definitions): boot check, keyring, manifest and signing
 - [garuda-tools](https://gitlab.com/garuda-linux/tools/garuda-tools)
