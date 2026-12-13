@@ -128,6 +128,21 @@ for setting in "${settings[@]}"; do
   job_settings[${setting%%=*}]="${setting#*=}"
 done
 
+job_settings[IMAGE_BUILDER_COMMIT]="${CI_COMMIT_SHA:-}"
+job_settings[IMAGE_BUILDER_REF]="${CI_COMMIT_REF_NAME:-}"
+job_settings[ISO_FILE]="$(basename "$(readlink -f "$iso_path")")"
+manifest="$(dirname "$iso_path")/garuda-$edition.iso.manifest"
+if [ -f "$manifest" ]; then
+  job_settings[ISO_VERSION]="$(jq -r '.config.version' "$manifest")"
+  job_settings[MKOSI_RELEASE]="$(jq -r '.config.release' "$manifest")"
+  while read -r name pkgver; do
+    key="${name^^}"
+    job_settings[PKG_${key//-/_}]="$pkgver"
+  done < <(jq -r '.packages[] | select(.name | IN("linux-garuda", "systemd", "mesa", "calamares-garuda", "kpmcore",
+    "bootvine", "garuda-dracut-support", "garuda-systemd-boot", "snapper-tools", "garuda-secureboot-sdboot"))
+    | "\(.name) \(.version)"' "$manifest")
+fi
+
 scenarios="$(mktemp)"
 {
   cat <<YAML
