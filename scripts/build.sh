@@ -9,7 +9,7 @@
 #   build test lima [lima-test options]       boot-check of root, then lima-test
 #   build test distrobox [box name]           boot-check, then distrobox-test
 #   build test oci                            oci-test
-#   build virt iso|vm [edition] [virt options]   libvirt domain on qemu:///system, see scripts/virt.sh
+#   build virt iso|vm [edition] [virt options]   libvirt domain on VIRT_URI, see scripts/virt.sh
 #   build virt list | rm <domain>...|--all
 #   build ls                                  the current images, see scripts/ls.sh
 #   build journal iso|vm|virt [domain] [journalctl options]

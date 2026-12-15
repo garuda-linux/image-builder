@@ -51,12 +51,12 @@ _garuda_build_verb() {
   case "$verb:$output:$pos" in
     test:*:1) words="iso vm lima distrobox oci" ;;
     virt:*:1) words="iso vm list rm" ;;
-    virt:rm:*) words="--all $(virsh --connect qemu:///system --quiet list --all --name 2>/dev/null | grep '^garuda-')" ;;
+    virt:rm:*) words="--all $(virsh --connect "${VIRT_URI:-qemu:///system}" --quiet list --all --name 2>/dev/null | grep '^garuda-')" ;;
     test:iso:*) words="--openqa --cdrom --disk --boot-disk --secure-boot --keep --serial --ram= --version=" ;;
     test:vm:*) words="--keep --serial --ssh --ram= --version=" ;;
     test:lima:*) words="--keep" ;;
-    virt:iso:*) words="--new --new= --open --attach --disk --secure-boot --ram= --version=" ;;
-    virt:vm:*) words="--new --new= --open --attach --ram= --version=" ;;
+    virt:iso:*) words="--new --new= --open --attach --disk --secure-boot --ram= --version= --share=" ;;
+    virt:vm:*) words="--new --new= --open --attach --ram= --version= --share=" ;;
     journal:*:1) words="iso vm virt" ;;
     journal:virt:2) words="$(cd "${XDG_STATE_HOME:-$HOME/.local/state}/garuda-libvirt" 2>/dev/null && printf '%s ' */ | tr -d /)" ;;
     shell:*:1) words="base root desktop" ;;

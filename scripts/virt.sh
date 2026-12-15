@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Usage: virt iso|vm [edition] [--new[=<name>]] [--open] [--attach] [--disk] [--secure-boot] [--session] [--ram=<size>]
-#                         [--version=<YYYYMMDD>]
+#                         [--version=<YYYYMMDD>] [--share=<path>]
 #        virt list
 #        virt rm <domain>...|--all
 #   Starts the ISO or VM image as libvirt domain garuda-<iso|vm>-<edition> on
-#   qemu:///system (qemu:///session with --session), replacing an existing one.
+#   VIRT_URI (qemu:///session with --session), replacing an existing one.
 #   See docs/testing.md#libvirt.
 #   The edition defaults to EDITION, the CPU count to TEST_CPUS or 4.
 #   --new[=<name>]  another domain instead, default name with a timestamp
@@ -16,11 +16,14 @@
 #                   MokManager to enroll the ISO cert
 #   --ram=<size>    N, NM, NMiB, NG or NGiB, default TEST_RAM or 6G
 #   --version=<v>   an older image of the edition (YYYYMMDD), see build ls
+#   --share=<path>  host folder the guest mounts at /mnt/garuda-share, default
+#                   VIRT_SHARE or ~/.local/share/garuda-libvirt/share
 #   list            the garuda-* domains and their state
 #   rm              removes domains with NVRAM, TPM, volumes and journal,
 #                   --all every garuda-* domain
-# Environment: VIRT_URI (default qemu:///system), VIRT_NETWORK and VIRT_POOL (both default "default").
-#   Under --session the domain gets user-mode networking unless VIRT_NETWORK is set.
+# Environment: VIRT_URI (default qemu:///system), VIRT_NETWORK and VIRT_POOL (both default "default"), VIRT_SHARE.
+#   On qemu:///session the domain gets user networking unless VIRT_NETWORK is set.
+#   VIRT_NET_BACKEND=passt|qemu picks its backend, default passt if installed, otherwise qemu.
 
 set -euo pipefail
 
@@ -125,6 +128,7 @@ else
   display=(--graphics spice --video virtio)
 fi
 version=""
+share="${VIRT_SHARE:-${XDG_DATA_HOME:-$HOME/.local/share}/garuda-libvirt/share}"
 for arg in "$@"; do
   case "$arg" in
     --version=*) version="${arg#--version=}" ;;
@@ -135,6 +139,7 @@ for arg in "$@"; do
     --disk) disk=true ;;
     --secure-boot) secure_boot=true ;;
     --ram=*) ram="${arg#--ram=}" ;;
+    --share=*) share="${arg#--share=}" ;;
     *) die "unknown option $arg" ;;
   esac
 done
@@ -153,14 +158,27 @@ source_image="$(image_path "$root" "$kind" "$edition" "$version")"
 source_format=qcow2
 [[ "$kind" == vm ]] || source_format=raw
 
-network="${VIRT_NETWORK:-default}"
+share="$(realpath -m -- "$share")"
+mkdir -p -- "$share" 2>/dev/null || die "cannot create the share $share"
+[[ -w "$share" ]] || die "the share $share is not writable by $(id -un)"
+
 pool="${VIRT_POOL:-default}"
 running() { [[ "$("${virsh[@]}" domstate "$name" 2>/dev/null)" == running ]]; }
-# Session domains have no libvirt network, they get QEMU's user-mode networking
-# (like the other session VMs), which also works behind a VPN firewall
-if [[ "$uri" == qemu:///session && -z "${VIRT_NETWORK:-}" ]]; then
-  net=(--network "user,model=virtio")
+
+# qemu:///session has no libvirt networks
+if [[ -z "${VIRT_NETWORK:-}" && "$uri" == *:///session* ]]; then
+  backend="${VIRT_NET_BACKEND:-}"
+  if [[ -z "$backend" ]]; then
+    if command -v passt >/dev/null; then backend=passt; else backend=qemu; fi
+  fi
+
+  case "$backend" in
+    passt) net=(--network "type=user,backend.type=passt,model=virtio") ;;
+    qemu) net=(--network "type=user,model=virtio") ;;
+    *) die "VIRT_NET_BACKEND must be passt or qemu, not $backend" ;;
+  esac
 else
+  network="${VIRT_NETWORK:-default}"
   [[ "$("${virsh[@]}" net-info "$network" 2>/dev/null | awk '/^Active:/ {print $2}')" == yes ]] ||
     die "libvirt network $network is not active: virsh -c $uri net-start $network, or set VIRT_NETWORK"
   net=(--network "network=$network,model=virtio")
@@ -171,9 +189,6 @@ if "${virsh[@]}" dominfo "$name" >/dev/null 2>&1; then
   log "Replacing $name"
   remove_domain "$name"
 fi
-
-share="${XDG_DATA_HOME:-$HOME/.local/share}/garuda-libvirt/share"
-mkdir -p "$share"
 
 # The overlay needs the virtual size of the image, systemd-repart grows the VM root to it
 size="$(qemu-img info --output=json -f "$source_format" "$source_image" | jq '."virtual-size"')"

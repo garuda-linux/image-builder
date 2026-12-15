@@ -190,7 +190,7 @@ Check on the first boot:
 
 ## libvirt
 
-`build virt` boots the ISO or VM image as a libvirt domain on `qemu:///system`, or on your user session with `--session`. Control it with _virt-manager_ or `virsh`.
+`build virt` boots the ISO or VM image as a libvirt domain on `VIRT_URI`, default `qemu:///system`, or on your user session with `--session`. Control it with _virt-manager_ or `virsh`.
 
 ```console
 $ build virt iso gnome
@@ -204,16 +204,18 @@ $ build virt rm --all
 
 - Each run replaces `garuda-<iso|vm>-<edition>`. `--new[=<name>]` defines another domain.
 - `--open` opens the console in _virt-manager_.
-- `--session` uses `qemu:///session`, also for `list` and `rm`. The domain gets user-mode networking and needs no libvirt network. `build` runs as root, so start session domains as your own user: `bash scripts/virt.sh vm <edition> --session`.
+- `--session` uses `qemu:///session`, also for `list` and `rm`. `build` runs as root, so start session domains as your own user: `bash scripts/virt.sh vm <edition> --session`.
 - `--attach` follows the guest journal into `~/.local/state/garuda-libvirt/<domain>/` and shuts down on Ctrl+C.
 - `--disk` adds an empty 30G install disk to an ISO domain.
 - `--secure-boot` uses the Microsoft keys. _shim_ starts _MokManager_ for enrollment.
 - `build virt rm` also removes NVRAM, TPM, volumes and journal.
 - `--virt=<opt>,...` takes options without the leading `--`.
 - With `--test`, the domain starts first.
-- Pool `VIRT_POOL` and network `VIRT_NETWORK` default to `default`. The network must be active. With `--session`, `VIRT_NETWORK` is only used when set.
-- `VIRT_URI` sets the connection, default `qemu:///system`.
-- `~/.local/share/garuda-libvirt/share` appears in the guest as `/mnt/garuda-share`, owned by the guest user. Files stay owned by your user on the host.
+- Pool `VIRT_POOL` and network `VIRT_NETWORK` default to `default`. The network must be active.
+- `qemu:///session` has no libvirt networks. Without `VIRT_NETWORK`, the guest gets user networking: NAT out, no address the host can reach. `VIRT_NET_BACKEND=passt|qemu` picks the backend, by default _passt_ if installed, otherwise QEMU.
+- The pools of `qemu:///session` differ from the system ones (`virsh -c qemu:///session pool-list`), set `VIRT_POOL` to one of them.
+- `--share=<path>`, `VIRT_SHARE` or by default `~/.local/share/garuda-libvirt/share` appears in the guest as `/mnt/garuda-share`, owned by the guest user. The folder is created if missing and must be writable by your user. Files stay owned by your user on the host.
+- The `VIRT_*` variables persist when set in the local environment file, see [Building](building.md).
 
 | Task        | Command (`virsh -c qemu:///system …`)                                                     |
 | ----------- | ----------------------------------------------------------------------------------------- |

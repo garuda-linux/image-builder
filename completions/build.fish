@@ -114,13 +114,13 @@ complete -c build -n '__garuda_build_no_output; and not __fish_seen_subcommand_f
 complete -c build -n '__garuda_build_no_output; and not __fish_seen_subcommand_from test pkg virt ls journal shell which diff flash verify' -l test -f -a '(__garuda_build_items cdrom disk boot-disk secure-boot keep serial ssh ram= version=)' -d 'test the image after the build'
 complete -c build -n '__garuda_build_no_output; and not __fish_seen_subcommand_from test pkg virt ls journal shell which diff flash verify' -l openqa -d 'openQA run after the ISO build'
 complete -c build -n '__garuda_build_no_output; and not __fish_seen_subcommand_from test pkg virt ls journal shell which diff flash verify' -l tag -f -d 'import oci or distrobox into podman and docker'
-complete -c build -n '__garuda_build_no_output; and not __fish_seen_subcommand_from test pkg virt ls journal shell which diff flash verify' -l virt -f -a '(__garuda_build_items new new= open attach disk secure-boot ram= version=)' -d 'libvirt domain after the build'
+complete -c build -n '__garuda_build_no_output; and not __fish_seen_subcommand_from test pkg virt ls journal shell which diff flash verify' -l virt -f -a '(__garuda_build_items new new= open attach disk secure-boot ram= version= share=)' -d 'libvirt domain after the build'
 
 complete -c build -n 'test (count (commandline -opc)) -eq 1' -a virt -d 'libvirt domain from an image'
 complete -c build -n '__garuda_build_verbless virt' -a 'iso vm' -d output
 complete -c build -n '__garuda_build_verbless virt' -a list -d 'list the garuda-* domains'
 complete -c build -n '__garuda_build_verbless virt' -a rm -d 'remove domains with storage and journal'
-complete -c build -n '__garuda_build_verb_at virt rm any' -a '(virsh --connect qemu:///system --quiet list --all --name 2>/dev/null | string match "garuda-*")' -d domain
+complete -c build -n '__garuda_build_verb_at virt rm any' -a '(virsh --connect (set -q VIRT_URI; and echo $VIRT_URI; or echo qemu:///system) --quiet list --all --name 2>/dev/null | string match "garuda-*")' -d domain
 complete -c build -n '__garuda_build_verb_at virt rm any' -l all -d 'every garuda-* domain'
 complete -c build -n '__garuda_build_virt_at iso 1; or __garuda_build_virt_at vm 1' -a '(__garuda_build_editions)' -d edition
 complete -c build -n '__garuda_build_virt_at iso any; or __garuda_build_virt_at vm any' -l new -d 'another domain, optional =<name>'
@@ -130,6 +130,7 @@ complete -c build -n '__garuda_build_virt_at iso any' -l disk -d 'add an install
 complete -c build -n '__garuda_build_virt_at iso any' -l secure-boot -d 'Secure Boot on, MokManager enrolls the cert'
 complete -c build -n '__garuda_build_virt_at iso any; or __garuda_build_virt_at vm any' -l ram -x -d 'RAM of the VM'
 complete -c build -n '__garuda_build_virt_at iso any; or __garuda_build_virt_at vm any' -l version -x -d 'an older image, YYYYMMDD'
+complete -c build -n '__garuda_build_virt_at iso any; or __garuda_build_virt_at vm any' -l share -r -F -d 'host folder at /mnt/garuda-share'
 
 complete -c build -n 'test (count (commandline -opc)) -eq 1' -a ls -d 'the current images'
 complete -c build -n 'test (count (commandline -opc)) -eq 1' -a journal -d 'guest journal of the last test VM'
