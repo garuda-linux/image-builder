@@ -200,6 +200,8 @@ timeout 10
 default garuda.efi
 editor yes
 auto-firmware yes
+auto-poweroff yes
+auto-reboot yes
 console-mode keep
 CONF
 
