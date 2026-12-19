@@ -199,7 +199,7 @@ Check on the first boot:
 
 ## libvirt
 
-`build virt` boots the ISO or VM image of an edition as a libvirt domain on `qemu:///system`. Unlike `iso-test` and `vm-test`, the domain stays in libvirt, opens in _virt-manager_ and can be controlled with `virsh`:
+`build virt` boots the ISO or VM image of an edition as a libvirt domain on `qemu:///system`, or on your user session with `--session`. Unlike `iso-test` and `vm-test`, the domain stays in libvirt, opens in _virt-manager_ and can be controlled with `virsh`:
 
 ```console
 $ build virt iso gnome
@@ -213,12 +213,13 @@ $ build virt rm --all
 
 - `garuda-<iso|vm>-<edition>` is replaced on every run. `--new[=<name>]` defines another domain.
 - `--open` opens the console of the domain in _virt-manager_.
+- `--session` uses your user session `qemu:///session` instead of `qemu:///system`, also for `list` and `rm`. The domain gets user-mode networking, so it needs no libvirt network and works behind a VPN firewall. `build` runs as root, so start session domains as your own user: `scripts/virt.sh vm <edition> --session`, or set `VIRT_URI=qemu:///session`.
 - `--attach` follows the guest journal and shuts the domain down on Ctrl+C. journald sends it over vsock (credential `journal.forward_to_socket`) to `systemd-journal-remote`, which keeps it in `~/.local/state/garuda-libvirt/<domain>/`.
 - `--disk` adds an empty 30G install disk to an ISO domain, `--ram=` sets the memory, `--version=` starts an older image.
 - `--secure-boot` turns Secure Boot on for an ISO domain, with the Microsoft keys enrolled by the firmware (feature `enrolled-keys`). The ISO certificate is not in the MokList, so _shim_ starts _MokManager_ for the enrollment, as on a PC on the first boot.
 - `build virt list` shows the `garuda-*` domains with their state. `build virt rm <domain>...` removes domains with NVRAM, TPM, volumes and journal, `--all` every `garuda-*` domain. The share stays.
 - `--virt` before the output starts the domain after the build. `--virt=<opt>,...` takes the options without the leading `--`, for example `open,ram=8G`. With `--test`, the domain starts first.
-- The domain writes to an overlay volume in the pool `VIRT_POOL`, network `VIRT_NETWORK` (both `default`, the network has to be active).
+- The domain writes to an overlay volume in the pool `VIRT_POOL`, network `VIRT_NETWORK` (both `default`, the network has to be active). `VIRT_URI` sets the connection, default `qemu:///system`. With `--session` there is no network to activate, and `VIRT_NETWORK` is only used when you set it.
 - The clipboard goes through SPICE and `spice-vdagent`. The share `~/.local/share/garuda-libvirt/share` appears in the guest as `/mnt/garuda-share`: the credential `fstab.extra` mounts it at boot.
 
 | Task        | Command (`virsh -c qemu:///system …`)                                                     |

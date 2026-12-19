@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Usage: virt iso|vm [edition] [--new[=<name>]] [--open] [--attach] [--disk] [--secure-boot] [--ram=<size>]
+# Usage: virt iso|vm [edition] [--new[=<name>]] [--open] [--attach] [--disk] [--secure-boot] [--session] [--ram=<size>]
 #                         [--version=<YYYYMMDD>]
 #        virt list
 #        virt rm <domain>...|--all
 #   Starts the ISO or VM image as libvirt domain garuda-<iso|vm>-<edition> on
-#   qemu:///system, replacing an existing one. See docs/testing.md#libvirt.
+#   qemu:///system (qemu:///session with --session), replacing an existing one.
+#   See docs/testing.md#libvirt.
 #   The edition defaults to EDITION, the CPU count to TEST_CPUS or 4.
 #   --new[=<name>]  another domain instead, default name with a timestamp
 #   --open          open the console in virt-manager
+#   --session       the user session (qemu:///session) instead of the system one, also for list and rm
 #   --attach        follow the guest journal, Ctrl+C shuts the domain down
 #   --disk          ISO only: empty 30G install disk
 #   --secure-boot   ISO only: Secure Boot on with the Microsoft keys, shim asks
@@ -17,7 +19,8 @@
 #   list            the garuda-* domains and their state
 #   rm              removes domains with NVRAM, TPM, volumes and journal,
 #                   --all every garuda-* domain
-# Environment: VIRT_NETWORK, VIRT_POOL (both default "default").
+# Environment: VIRT_URI (default qemu:///system), VIRT_NETWORK and VIRT_POOL (both default "default").
+#   Under --session the domain gets user-mode networking unless VIRT_NETWORK is set.
 
 set -euo pipefail
 
@@ -33,7 +36,20 @@ source "$root/lib/args.sh"
 # shellcheck source=lib/images.sh
 source "$root/lib/images.sh"
 
-virsh=(virsh --connect qemu:///system --quiet)
+# --session anywhere on the command line (also for list and rm) selects the user session,
+# VIRT_URI sets the default for every run
+uri="${VIRT_URI:-qemu:///system}"
+args=()
+for arg in "$@"; do
+  if [[ "$arg" == --session ]]; then
+    uri=qemu:///session
+  else
+    args+=("$arg")
+  fi
+done
+set -- "${args[@]}"
+
+virsh=(virsh --connect "$uri" --quiet)
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/garuda-libvirt"
 
 garuda_domains() {
@@ -122,9 +138,15 @@ source_format=qcow2
 network="${VIRT_NETWORK:-default}"
 pool="${VIRT_POOL:-default}"
 running() { [[ "$("${virsh[@]}" domstate "$name" 2>/dev/null)" == running ]]; }
-
-[[ "$("${virsh[@]}" net-info "$network" 2>/dev/null | awk '/^Active:/ {print $2}')" == yes ]] ||
-  die "libvirt network $network is not active: virsh -c qemu:///system net-start $network, or set VIRT_NETWORK"
+# Session domains have no libvirt network, they get QEMU's user-mode networking
+# (like the other session VMs), which also works behind a VPN firewall
+if [[ "$uri" == qemu:///session && -z "${VIRT_NETWORK:-}" ]]; then
+  net=(--network "user,model=virtio")
+else
+  [[ "$("${virsh[@]}" net-info "$network" 2>/dev/null | awk '/^Active:/ {print $2}')" == yes ]] ||
+    die "libvirt network $network is not active: virsh -c $uri net-start $network, or set VIRT_NETWORK"
+  net=(--network "network=$network,model=virtio")
+fi
 
 if "${virsh[@]}" dominfo "$name" >/dev/null 2>&1; then
   [[ "$new" == false ]] || die "a domain $name exists already"
@@ -190,12 +212,12 @@ if [[ "$secure_boot" == true ]]; then
     --features smm.state=on)
 fi
 
-virt-install --connect qemu:///system --name "$name" \
+virt-install --connect "$uri" --name "$name" \
   --osinfo archlinux --memory "$ram_mib" --vcpus "${TEST_CPUS:-4}" \
   "${boot[@]}" \
   --tpm backend.type=emulator,model=tpm-crb \
   "${disks[@]}" --import \
-  --network "network=$network,model=virtio" \
+  "${net[@]}" \
   --graphics spice --video virtio \
   --channel spicevmc \
   --channel unix,target.type=virtio,target.name=org.qemu.guest_agent.0 \
@@ -209,14 +231,14 @@ virt-install --connect qemu:///system --name "$name" \
 
 log "Started $name"
 cat <<EOF
-    window  virt-manager --connect qemu:///system --show-domain-console $name
+    window  virt-manager --connect $uri --show-domain-console $name
     share   $share, guest: /mnt/garuda-share
     remove  build virt rm $name
 EOF
 
 if [[ "$open" == true ]]; then
   command -v virt-manager >/dev/null || die "--open needs virt-manager"
-  setsid virt-manager --connect qemu:///system --show-domain-console "$name" >/dev/null 2>&1 &
+  setsid virt-manager --connect "$uri" --show-domain-console "$name" >/dev/null 2>&1 &
 fi
 
 [[ "$attach" == true ]] || exit 0
