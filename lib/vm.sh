@@ -18,6 +18,12 @@ calamares_conf() {
   fi
 }
 
+# yaml_value <file> <key>: the value of a top-level YAML scalar, without quotes
+# and trailing comment, empty when the key is not set
+yaml_value() {
+  sed -n -E "s/^$2:[[:space:]]*\"?([^\"#]*[^\"#[:space:]])\"?([[:space:]]+#.*)?\$/\1/p" "$1" | head -n 1
+}
+
 # yaml_list <file> <key>: the items of a top-level YAML list, in the block form
 # (- item) or the flow form ([ item, ... ]), without quotes
 yaml_list() {
@@ -117,11 +123,16 @@ vm_snapshots() {
 }
 
 post_vm() {
-  local edition="$1" raw="$OUTPUT_DIR/garuda-vm.raw" params
+  local edition="$1" raw="$OUTPUT_DIR/garuda-vm.raw" params loader_default loader_entries
 
   # The kernel options of the edition's bootloader.conf, for example the TTY
   # colours of mokka. root=, rootflags= and rw come from disk_boot.
   mapfile -t params < <(yaml_list "$(calamares_conf "$edition" bootloader)" kernelParams)
+
+  # The loader.conf options of the same file (timeout, console-mode, auto-poweroff,
+  # editor, ...) and its default entry, as the Calamares bootloader module writes them
+  loader_default="$(yaml_value "$(calamares_conf "$edition" bootloader)" loaderDefault)"
+  mapfile -t loader_entries < <(yaml_list "$(calamares_conf "$edition" bootloader)" loaderEntries)
 
   disk_mount "$raw"
   vm_system_settings "$edition"
@@ -139,6 +150,7 @@ post_vm() {
   systemctl --root="$DISK_MNT" mask systemd-firstboot.service
 
   disk_boot "${params[@]}"
+  disk_loader_conf "$loader_default" "${loader_entries[@]}"
   disk_unmount
 
   disk_qcow2 "$raw" "garuda-vm-$edition" "$VM_SIZE"

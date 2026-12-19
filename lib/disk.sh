@@ -124,6 +124,24 @@ disk_boot() {
   ls -l "$DISK_MNT/efi/EFI/Linux/"
 }
 
+# disk_loader_conf <default> [option...]: writes /efi/loader/loader.conf the way the
+# bootloader module of Calamares does on installs, "default <default>" first and then
+# one option per argument. bootctl install only leaves the commented stock file.
+disk_loader_conf() {
+  local default="$1"
+  shift
+
+  # Nothing configured: keep the stock loader.conf of bootctl install
+  [[ -n "$default" || $# -gt 0 ]] || return 0
+
+  log "Writing loader.conf"
+  # No install -m here: the ESP is FAT and cannot change modes
+  {
+    [[ -z "$default" ]] || printf 'default %s\n' "$default"
+    (($# == 0)) || printf '%s\n' "$@"
+  } >"$DISK_MNT/efi/loader/loader.conf"
+}
+
 disk_unmount() {
   disk_cleanup
   trap - EXIT
