@@ -109,6 +109,21 @@ attach=false
 disk=false
 secure_boot=false
 ram="${TEST_RAM:-6G}"
+# Display: virtio GPU with 3D (virgl) + Spice OpenGL.
+# TEST_GL=1 forces it, TEST_GL=0 forces plain virtio/Spice, unset = on when the host has a DRM render node.
+# TEST_RENDERNODE=/dev/dri/renderDxxx picks the GPU on multi-GPU hosts, unset = libvirt/QEMU picks one.
+gl="${TEST_GL:-auto}"
+if [[ "$gl" == auto ]]; then
+  if compgen -G '/dev/dri/renderD*' >/dev/null; then gl=1; else gl=0; fi
+fi
+if [[ "$gl" == 1 ]]; then
+  # Spice GL needs listen=none (local socket), a TCP listener cannot carry GL frames
+  spice="gl=yes,listen=none"
+  [[ -z "${TEST_RENDERNODE:-}" ]] || spice+=",rendernode=$TEST_RENDERNODE"
+  display=(--graphics "spice,$spice" --video "model=virtio,accel3d=yes")
+else
+  display=(--graphics spice --video virtio)
+fi
 version=""
 for arg in "$@"; do
   case "$arg" in
@@ -218,7 +233,7 @@ virt-install --connect "$uri" --name "$name" \
   --tpm backend.type=emulator,model=tpm-crb \
   "${disks[@]}" --import \
   "${net[@]}" \
-  --graphics spice --video virtio \
+  "${display[@]}" \
   --channel spicevmc \
   --channel unix,target.type=virtio,target.name=org.qemu.guest_agent.0 \
   --input tablet,bus=usb \

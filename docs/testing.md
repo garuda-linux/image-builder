@@ -43,6 +43,8 @@ $ build --openqa iso gnome
 - `OPENQA_DISTRI`: the openQA tests checkout, default `../openqa-distri`. `run-local.sh` also reads `SCENARIO` and `ISOTOVIDEO_IMAGE`.
 - `TEST_RAM`: default RAM of `iso-test`, `vm-test` and `build virt`. `--ram=` wins.
 - `TEST_CPUS`: CPU count of `iso-test`, `vm-test` and `build virt`, default 4.
+- `TEST_GL`: 3D acceleration of the libvirt VMs (virtio GPU with virgl and Spice OpenGL). `auto` by default, which turns it on when the host has a DRM render node (`/dev/dri/renderD*`). `1` forces it on, `0` uses plain virtio and Spice. It needs a QEMU with OpenGL display support and virglrenderer.
+- `TEST_RENDERNODE`: GPU render node for `TEST_GL`, for example `/dev/dri/renderD129`. Only needed on multi-GPU hosts, otherwise libvirt picks one.
 - `--version=<YYYYMMDD>` of `iso-test`, `vm-test` and `build virt` boots an older image, see `build ls`. An ISO build removes the older ISOs of its edition and kernel, older VM images stay until `build clean old`.
 - `build --notify test ...` sends a desktop notification when the test ends, see [Building#Options](building.md#options).
 - `build journal iso|vm|virt [domain] [journalctl options]` reads the guest journal of the last `iso-test` or `vm-test` run, or of a libvirt domain started with `--attach`.
