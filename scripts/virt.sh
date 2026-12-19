@@ -8,7 +8,7 @@
 #   See docs/testing.md#libvirt.
 #   The edition defaults to EDITION, the CPU count to TEST_CPUS or 4.
 #   --new[=<name>]  another domain instead, default name with a timestamp
-#   --open          open the console in virt-manager
+#   --open          open the console in virt-manager, connected before the guest starts running
 #   --session       the user session (qemu:///session) instead of the system one, also for list and rm
 #   --attach        follow the guest journal, Ctrl+C shuts the domain down
 #   --disk          ISO only: empty 30G install disk
@@ -141,6 +141,9 @@ done
 
 [[ "$disk" == false || "$kind" == iso ]] || die "--disk is for the ISO only"
 
+# Checked before anything is created: the domain is started paused for --open, see below
+[[ "$open" == false ]] || command -v virt-manager >/dev/null || die "--open needs virt-manager"
+
 # The UKIs of the VM image are built on it, unsigned
 [[ "$secure_boot" == false || "$kind" == iso ]] || die "--secure-boot is for the ISO only"
 
@@ -227,6 +230,10 @@ if [[ "$secure_boot" == true ]]; then
     --features smm.state=on)
 fi
 
+# virt-install only prints the domain XML, it is defined and started paused below
+xml="$(mktemp)"
+trap 'rm -f -- "$xml"' EXIT
+
 virt-install --connect "$uri" --name "$name" \
   --osinfo archlinux --memory "$ram_mib" --vcpus "${TEST_CPUS:-4}" \
   "${boot[@]}" \
@@ -242,7 +249,13 @@ virt-install --connect "$uri" --name "$name" \
   --vsock cid.auto=yes \
   --qemu-commandline="-smbios type=11,value=io.systemd.credential:journal.forward_to_socket=vsock-stream:2:$port" \
   --qemu-commandline="-smbios type=11,value=io.systemd.credential.binary:fstab.extra=$fstab" \
-  --noautoconsole >/dev/null
+  --noautoconsole --print-xml >"$xml"
+
+# Start the guest PAUSED: with --open the viewer has to be connected before the guest runs. A Spice
+# client that connects to an already booting guest races QEMU's virtio-gpu GL scanout and can crash
+# QEMU (EGL_BAD_ACCESS, then SIGSEGV in libEGL_mesa). Resumed below.
+"${virsh[@]}" define "$xml" >/dev/null
+"${virsh[@]}" start --paused "$name" >/dev/null
 
 log "Started $name"
 cat <<EOF
@@ -252,9 +265,18 @@ cat <<EOF
 EOF
 
 if [[ "$open" == true ]]; then
-  command -v virt-manager >/dev/null || die "--open needs virt-manager"
   setsid virt-manager --connect "$uri" --show-domain-console "$name" >/dev/null 2>&1 &
+
+  # Wait (at most 20 s) until a Spice client is connected to the paused guest. query-spice lists
+  # the channels of the connected clients, the output goes to a variable because grep -q on a pipe
+  # would trip pipefail. If nobody connects, the guest runs after the timeout anyway.
+  for ((i = 0; i < 40; i++)); do
+    spice_info="$("${virsh[@]}" qemu-monitor-command "$name" '{"execute":"query-spice"}' 2>/dev/null || true)"
+    [[ "$spice_info" != *'"channels":[{'* ]] || break
+    sleep 0.5
+  done
 fi
+"${virsh[@]}" resume "$name" >/dev/null
 
 [[ "$attach" == true ]] || exit 0
 
