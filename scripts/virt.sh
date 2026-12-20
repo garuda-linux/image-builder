@@ -207,8 +207,18 @@ mkdir -p "$journal"
 chattr +C "$journal" 2>/dev/null || true
 
 # systemd-fstab-generator in the guest mounts the share from this credential.
+# virtiofsd maps guest root to the host user, so the files of the host user would belong to root
+# in the guest and the user of the image could not write there without sudo. The share is mounted
+# twice: plain on /run/garuda-share-raw, then idmapped on /mnt/garuda-share, where id 0 of the share
+# (the host user) shows up as uid and gid 1000, the user of the image. Files can be created, edited
+# and dragged in without sudo and stay owned by the host user. The plain mount has to come first,
+# the kernel refuses an idmap on the first mount of a virtiofs (mount_setattr: Invalid argument).
+# Needs a guest kernel with idmapped mounts on virtiofs.
 # Base64, as virt-install splits --qemu-commandline at spaces.
-fstab="$(printf 'garuda-share /mnt/garuda-share virtiofs nofail 0 0\n' | base64 -w0)"
+fstab="$(printf '%s\n' \
+  'garuda-share /run/garuda-share-raw virtiofs nofail 0 0' \
+  'garuda-share /mnt/garuda-share virtiofs nofail,X-mount.idmap=b:0:1000:1,x-systemd.requires-mounts-for=/run/garuda-share-raw 0 0' |
+  base64 -w0)"
 
 receiver=""
 if [[ "$attach" == true ]]; then
