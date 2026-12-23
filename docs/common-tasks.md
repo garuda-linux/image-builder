@@ -31,7 +31,7 @@ Add it to `mkosi.images/desktop/mkosi.conf` under the matching comment:
 Packages=
         ...
         # Garuda specific
-        garuda-toolbox
+        garuda-toolbox-git
         garuda-new-tool
 ```
 
