@@ -2,7 +2,7 @@
 
 readonly ISO_LAYERS=(root desktop drivers live)
 
-declare -rA EDITION_KERNEL=([xfce]=linux-lts)
+declare -rA EDITION_KERNEL=()
 
 ISO_WORK=""
 

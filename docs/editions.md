@@ -74,7 +74,7 @@ $ iso-test <edition>
 
 ### Another kernel
 
-`build.sh` passes `-E KERNEL=<kernel>` for editions in `EDITION_KERNEL` (for example `linux-lts` for _xfce_), unless the command sets `-E KERNEL=` itself.
+`build.sh` passes `-E KERNEL=<kernel>` for editions in `EDITION_KERNEL` (for example `[xfce]=linux-lts`), unless the command sets `-E KERNEL=` itself.
 
 ## See also
 

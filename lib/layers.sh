@@ -372,7 +372,7 @@ prepare_layers() {
   [[ "$edition" == kde-lite ]] && lite=yes # kde-lite skips the 50-extra.conf files
 
   # The kernel only changes root (and the layers above, through its stamp),
-  # so an edition with its own kernel, such as xfce, shares base
+  # so an edition with its own kernel shares base
   local i all=("$@") args=() kernel=()
   for ((i = 0; i < ${#all[@]}; i++)); do
     if [[ ("${all[i]}" == -E || "${all[i]}" == --environment) && "${all[i + 1]:-}" == KERNEL=* ]]; then

@@ -139,8 +139,8 @@ cleanup:{edition}:
 
 STAGING = "/publish/iso/$EDITION/staging/$CI_PIPELINE_ID"
 
-# Their base or root layer differs (lite, linux-lts): last, so the shared layers are rebuilt once per run
-BUILD_LAST = ["kde-lite", "xfce"]
+# Its base and root layers differ: last, so the shared layers are rebuilt once per run
+BUILD_LAST = ["kde-lite"]
 
 MIRROR_KINDS = ("release", "latest")
 MIRROR_ROOTS = ("image-builder", "image-builder-test")
