@@ -50,7 +50,7 @@ After a pipeline change that needs a build, use `[build all]`.
 | lint    | `flake-check`       | runs `nix flake check` (pre-commit hooks of `flake.nix`)                                                          |
 | build   | `distrobox`         | builds and boot-checks the distrobox image                                                                        |
 | build   | `lima`              | builds and boot-checks the Lima image                                                                             |
-| build   | `uki`               | builds the rescue and EAC UKIs and systemd-boot, signed with `SB_KEY`, `SB_CERT`, `SB_CA_CERT`                    |
+| build   | `uki`               | builds the generic and EAC UKIs and systemd-boot, signed with `SB_KEY`, `SB_CERT`, `SB_CA_CERT`                   |
 | build   | `iso`               | runs the child pipeline: `iso:<edition>`, `openqa:<edition>:<scenario>`, `publish:<edition>`, `cleanup:<edition>` |
 | publish | `publish:distrobox` | pushes, signs and attests `garuda-distrobox:latest` and `:<version>`                                              |
 | publish | `publish:lima`      | signs and uploads the `garuda-lima` package                                                                       |

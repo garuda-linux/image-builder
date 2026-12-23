@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Signed generic UKI of the root layer: rescue, or EAC for KERNEL=linux-garuda-eac.
+# Signed UKI of the root layer: generic, or EAC for KERNEL=linux-garuda-eac.
 # No root=: gpt-auto finds it by partition type, so one signed command line fits every install.
 
 # gpt-auto opens a LUKS root as /dev/mapper/root, so /etc/crypttab must not

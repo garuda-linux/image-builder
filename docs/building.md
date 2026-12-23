@@ -239,7 +239,7 @@ Usage:
 - Missing modules such as `zram` leave the boot degraded.
 - The EAC UKI boots `linux-garuda-eac` of the [linux-garuda](https://gitlab.com/garuda-linux/applications/linux-garuda) repository. It loads no DKMS modules and disables hibernation.
 - `garuda-<kernel>.efi` links to the newest build.
-- The rescue run also signs systemd-boot of the root into `systemd-bootx64.efi.signed`.
+- The generic run also signs systemd-boot of the root into `systemd-bootx64.efi.signed`.
 - Installed systems get them from `garuda-uki`, `garuda-uki-eac` and `systemd-boot-garuda-signed` of [pkgbuilds](https://gitlab.com/garuda-linux/pkgbuilds).
 
 ## Signing

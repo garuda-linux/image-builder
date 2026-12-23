@@ -92,7 +92,7 @@ An output is an mkosi profile in `mkosi.profiles/`:
 | `lib/lima.sh`       | Lima disk on top of `lib/disk.sh`                              |
 | `lib/vm.sh`         | VM image of an edition: user, locale, snapshots                |
 | `lib/secureboot.sh` | Secure Boot signing, shim download, cert for the root layer    |
-| `lib/uki.sh`        | generic UKIs of the root layer, rescue and Easy Anti-Cheat     |
+| `lib/uki.sh`        | UKIs of the root layer, generic and Easy Anti-Cheat            |
 | `lib/iso.sh`        | live ISO: layer diffs, erofs, dm-verity, repart                |
 | `lib/container.sh`  | the builder container (`--container`)                          |
 | `lib/oci.sh`        | OCI images: `base` as the shared first layer, the rest second  |

@@ -571,14 +571,14 @@ publish:uki:
         upload_signed latest "$fixed"
       done
 
-      # Never overwritten: the PKGBUILDs pin their sha256
+      # Never overwritten: the PKGBUILDs pin their sha256. The last upload marks a version
+      # as complete, so a retry finishes an interrupted one
       if [ ! -f "$stage/garuda-secureboot.crt" ]; then
         echo "Unsigned build: nothing under the kernel and systemd version"
       else
         (cd "$stage" && sha256sum garuda-secureboot.crt >garuda-secureboot.crt.sha256)
 
-        first="${UKI_KERNELS%% *}"
-        if exists "$packages/$kver/garuda-$first.efi"; then
+        if exists "$packages/$kver/garuda-secureboot.crt"; then
           echo "$kver exists already and stays as it is"
         else
           for k in $UKI_KERNELS; do
@@ -588,7 +588,7 @@ publish:uki:
         fi
 
         packages="$api/systemd-boot-signed"
-        if exists "$packages/$SYSTEMD_VERSION/systemd-bootx64.efi.signed"; then
+        if exists "$packages/$SYSTEMD_VERSION/garuda-secureboot.crt.sha256"; then
           echo "systemd-boot $SYSTEMD_VERSION exists already and stays as it is"
         else
           ci/cosign-blob.sh "$stage/systemd-bootx64.efi.signed.sha256"
