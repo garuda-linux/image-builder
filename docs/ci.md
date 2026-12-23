@@ -50,11 +50,11 @@ After a pipeline change that needs a build, use `[build all]`.
 | lint    | `flake-check`       | runs `nix flake check` (pre-commit hooks of `flake.nix`)                                                          |
 | build   | `distrobox`         | builds and boot-checks the distrobox image                                                                        |
 | build   | `lima`              | builds and boot-checks the Lima image                                                                             |
-| build   | `uki`               | builds the generic UKI, signed with `SB_KEY`, `SB_CERT`, `SB_CA_CERT`                                             |
+| build   | `uki`               | builds the rescue and EAC UKIs and systemd-boot, signed with `SB_KEY`, `SB_CERT`, `SB_CA_CERT`                    |
 | build   | `iso`               | runs the child pipeline: `iso:<edition>`, `openqa:<edition>:<scenario>`, `publish:<edition>`, `cleanup:<edition>` |
 | publish | `publish:distrobox` | pushes, signs and attests `garuda-distrobox:latest` and `:<version>`                                              |
 | publish | `publish:lima`      | signs and uploads the `garuda-lima` package                                                                       |
-| publish | `publish:uki`       | signs and uploads the `garuda-uki` package                                                                        |
+| publish | `publish:uki`       | signs and uploads the `garuda-uki` and `systemd-boot-signed` packages                                             |
 
 ```mermaid
 flowchart LR
@@ -224,11 +224,13 @@ https://gitlab.com/api/v4/projects/garuda-linux%2Ftools%2Fimage-builder/packages
 
 `publish:uki` uploads to the generic package `garuda-uki`:
 
-- `<version>/`: `garuda-<kernel>-<version>.efi`, `garuda-<kernel>-<version>-eac.efi` and their `.sha256` files
-- `latest/`: `garuda-<kernel>.efi` and `garuda-<kernel>-eac.efi`
-- signed builds, under the kernel version: for example `7.3.1-1/garuda-linux-garuda.efi`, `7.3.1-1/garuda-linux-garuda-eac.efi` and `7.3.1-1/garuda-secureboot.crt`
+- `<version>/`: `garuda-linux-garuda-<version>.efi`, `garuda-linux-garuda-eac-<version>.efi` and their `.sha256` files
+- `latest/`: `garuda-linux-garuda.efi` and `garuda-linux-garuda-eac.efi`
+- signed builds, under the kernel version: for example `7.3.9-1/garuda-linux-garuda.efi`, `7.3.9-1/garuda-linux-garuda-eac.efi` and `7.3.9-1/garuda-secureboot.crt`
 
-Kernel version files feed the `garuda-uki` package in [pkgbuilds](https://gitlab.com/garuda-linux/pkgbuilds) and are never overwritten.
+Signed builds also go to the generic package `systemd-boot-signed`, under the systemd version of the root: `systemd-bootx64.efi.signed` and `garuda-secureboot.crt` with `.sha256` files.
+
+`uki` fails when `linux-garuda` and `linux-garuda-eac` differ in version. Kernel and systemd version files feed `garuda-uki` and `systemd-boot-garuda-signed` in [pkgbuilds](https://gitlab.com/garuda-linux/pkgbuilds) and are never overwritten.
 
 Signing: add `SB_KEY`, `SB_CERT` and `SB_CA_CERT` as protected _File_ variables with environment scope `signing`. See [Building#Signing](building.md#signing). Without them, builds are unsigned.
 

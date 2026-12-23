@@ -1,7 +1,6 @@
 # shellcheck shell=bash
-# Generic UKIs of the root layer, rescue and Easy Anti-Cheat, signed when
-# SB_KEY is set. No root=: systemd-gpt-auto-generator finds the root by the
-# partition type Calamares sets, so one signed command line fits every install.
+# Signed generic UKI of the root layer: rescue, or EAC for KERNEL=linux-garuda-eac.
+# No root=: gpt-auto finds it by partition type, so one signed command line fits every install.
 
 # gpt-auto opens a LUKS root as /dev/mapper/root, so /etc/crypttab must not
 # open it again. The root device waits for the passphrase without the 90 s
@@ -9,7 +8,7 @@
 # root, so vfat for /efi is loaded from the initramfs.
 readonly UKI_CMDLINE_COMMON="rw rootflags=subvol=@,x-systemd.device-timeout=0 luks.crypttab=no rd.modules_load=vfat"
 
-# Epic requires lockdown and no kexec. lsm= keeps the BPF LSM of linux-garuda.
+# Epic requires lockdown and no kexec. lsm= keeps the BPF LSM of linux-garuda-eac.
 readonly UKI_CMDLINE_EAC="lockdown=integrity module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1 intel_iommu=on iommu.passthrough=0 lsm=landlock,lockdown,yama,integrity,bpf"
 
 # ukify_signed <uki> <ukify build args>...: signed when SB_KEY is set, with a
@@ -50,21 +49,32 @@ post_uki() {
   remove_output "$work"
   mkdir -p "$work"
 
-  local rescue="$OUTPUT_DIR/garuda-$kernel-$VERSION.efi" eac="$OUTPUT_DIR/garuda-$kernel-$VERSION-eac.efi"
-  build_generic_uki "$tree" "$kver" "$kernel" "$work" "$rescue" "generic" "$UKI_CMDLINE_COMMON"
-  build_generic_uki "$tree" "$kver" "$kernel" "$work" "$eac" "Easy Anti-Cheat" "$UKI_CMDLINE_COMMON $UKI_CMDLINE_EAC"
+  local uki="$OUTPUT_DIR/garuda-$kernel-$VERSION.efi"
+  if [[ "$kernel" == *-eac ]]; then
+    build_generic_uki "$tree" "$kver" "$kernel" "$work" "$uki" "Easy Anti-Cheat" "$UKI_CMDLINE_COMMON $UKI_CMDLINE_EAC"
+  else
+    build_generic_uki "$tree" "$kver" "$kernel" "$work" "$uki" "generic" "$UKI_CMDLINE_COMMON"
+    sign_systemd_boot "$tree"
+  fi
   remove_output "$work"
 
-  # Only the newest pair stays, the glob matches both names
+  # The digit keeps garuda-linux-garuda-eac-* out of the glob of linux-garuda
   local old
   for old in "$OUTPUT_DIR/garuda-$kernel-"[0-9]*.efi; do
-    [[ -e "$old" && "$old" != "$rescue" && "$old" != "$eac" ]] || continue
+    [[ -e "$old" && "$old" != "$uki" ]] || continue
     log "Removing the older ${old##*/}"
     rm -f "$old" "$old.sha256"
   done
 
-  ln -sf "${rescue##*/}" "$OUTPUT_DIR/garuda-$kernel.efi"
-  ln -sf "${eac##*/}" "$OUTPUT_DIR/garuda-$kernel-eac.efi"
+  ln -sf "${uki##*/}" "$OUTPUT_DIR/garuda-$kernel.efi"
 
-  log "Done: $rescue and $eac"
+  log "Done: $uki"
+}
+
+sign_systemd_boot() {
+  local signed="$OUTPUT_DIR/systemd-bootx64.efi.signed"
+  log "Signing systemd-boot"
+  sb_sign "$1/usr/lib/systemd/boot/efi/systemd-bootx64.efi" "$signed"
+  sb_verify "$signed"
+  (cd "$OUTPUT_DIR" && sha256sum "${signed##*/}" >"${signed##*/}.sha256")
 }

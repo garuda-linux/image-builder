@@ -180,7 +180,7 @@ In `mkosi.output/`:
 | `garuda-lima-<version>.qcow2`                          | Lima disk image, UEFI only                    |
 | `garuda-<edition>-<kernel>-<version>.iso`              | live ISO with `.sha256` and `.manifest` files |
 | `garuda-vm-<edition>-<version>.qcow2`                  | see [VM image](#vm-image)                     |
-| `garuda-<kernel>-<version>.efi`, `...-eac.efi`         | see [Generic UKI](#generic-uki)               |
+| `garuda-<kernel>-<version>.efi`                        | see [Generic UKI](#generic-uki)               |
 | `garuda-<edition>.iso`, `garuda-lima.qcow2`            | links to the newest build                     |
 | `<output>.manifest`, `garuda-<edition>.iso.manifest`   | JSON package list                             |
 | `<output>.spdx.json`, `garuda-<edition>.iso.spdx.json` | SPDX 2.3 SBOM, see [SBOM](#sbom)              |
@@ -225,21 +225,22 @@ Usage:
 
 ## Generic UKI
 
-`./build.sh uki` packs the `root` kernel and `/boot/initramfs-<kernel>-fallback.img` into two UKIs (`lib/uki.sh`) that boot any install. See [Signing](#signing).
+`./build.sh uki` packs the `root` kernel and `/boot/initramfs-<kernel>-fallback.img` into a UKI (`lib/uki.sh`) that boots any install. `./build.sh uki -E KERNEL=linux-garuda-eac` builds the Easy Anti-Cheat UKI. See [Signing](#signing).
 
-| UKI                                 | Menu title                        | Command line                                                                                                                                                             |
-| ----------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `garuda-<kernel>-<version>.efi`     | `<PRETTY_NAME> (generic)`         | `rw rootflags=subvol=@,x-systemd.device-timeout=0 luks.crypttab=no rd.modules_load=vfat`                                                                                 |
-| `garuda-<kernel>-<version>-eac.efi` | `<PRETTY_NAME> (Easy Anti-Cheat)` | the same, plus `lockdown=integrity module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1 intel_iommu=on iommu.passthrough=0 lsm=landlock,lockdown,yama,integrity,bpf` |
+| UKI                                     | Menu title                        | Command line                                                                                                                                                             |
+| --------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `garuda-linux-garuda-<version>.efi`     | `<PRETTY_NAME> (generic)`         | `rw rootflags=subvol=@,x-systemd.device-timeout=0 luks.crypttab=no rd.modules_load=vfat`                                                                                 |
+| `garuda-linux-garuda-eac-<version>.efi` | `<PRETTY_NAME> (Easy Anti-Cheat)` | the same, plus `lockdown=integrity module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1 intel_iommu=on iommu.passthrough=0 lsm=landlock,lockdown,yama,integrity,bpf` |
 
 - Under Secure Boot, extra command line options are ignored.
 - No `root=`. The root needs the x86-64 root partition type, see [Installer](installer.md#installation-process).
 - An encrypted root opens as `/dev/mapper/root`.
 - Installs with `/dev/mapper/luks-…` in `/etc/fstab` end in emergency mode. Use `UUID=`, see [Installer#Encryption](installer.md#encryption).
 - Missing modules such as `zram` leave the boot degraded.
-- The EAC UKI loads no DKMS modules and disables hibernation.
-- `garuda-<kernel>.efi` and `garuda-<kernel>-eac.efi` link to the newest pair.
-- Installed systems get them from `garuda-uki` of [pkgbuilds](https://gitlab.com/garuda-linux/pkgbuilds).
+- The EAC UKI boots `linux-garuda-eac` of the [linux-garuda](https://gitlab.com/garuda-linux/applications/linux-garuda) repository. It loads no DKMS modules and disables hibernation.
+- `garuda-<kernel>.efi` links to the newest build.
+- The rescue run also signs systemd-boot of the root into `systemd-bootx64.efi.signed`.
+- Installed systems get them from `garuda-uki`, `garuda-uki-eac` and `systemd-boot-garuda-signed` of [pkgbuilds](https://gitlab.com/garuda-linux/pkgbuilds).
 
 ## Signing
 

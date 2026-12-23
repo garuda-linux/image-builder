@@ -50,7 +50,7 @@ collect() {
   done
 
   sudo cp "$(readlink -f "$out/garuda-$edition.iso")" "$dest/garuda-$edition.iso"
-  for uki in "$out"/garuda-*-"$VERSION".efi "$out"/garuda-*-"$VERSION"-eac.efi; do
+  for uki in "$out"/garuda-*-"$VERSION".efi; do
     sudo cp "$uki" "$dest/"
   done
 

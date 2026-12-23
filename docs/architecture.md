@@ -80,7 +80,7 @@ An output is an mkosi profile in `mkosi.profiles/`:
 | `oci`       | `mkosi.profiles/oci/`       | `base`          | `garuda-oci/`, an OCI image directory       |
 | `lima`      | `mkosi.profiles/lima/`      | `root`          | `garuda-lima-<version>.qcow2`               |
 | `iso`       | `mkosi.profiles/iso/`       | all five layers | `garuda-<edition>-<kernel>-<version>.iso`   |
-| `uki`       | `mkosi.profiles/uki/`       | `root`          | `garuda-<kernel>-<version>.efi`, `-eac.efi` |
+| `uki`       | `mkosi.profiles/uki/`       | `root`          | `garuda-<kernel>-<version>.efi`             |
 
 `build.sh` parses the command line and calls the parts in `lib/`:
 
@@ -232,10 +232,10 @@ Local UKIs are unsigned. `garuda-secureboot-sdboot` (`root` layer) sets up Secur
 `--install`:
 
 1. Creates keys with `sbctl create-keys`, unless they exist.
-2. Enrolls them with `sbctl enroll-keys --microsoft`, plus the Garuda CA (`--custom`) if `/usr/share/garuda/secureboot/garuda-secureboot.crt` exists, for [generic UKIs](building.md#generic-uki).
+2. Enrolls them with `sbctl enroll-keys --microsoft --custom`, with the Garuda CA for systemd-boot and the [generic UKIs](building.md#generic-uki). With keys already enrolled, it appends the CA to `db`.
 3. Appends a `[UKI]` section with the _sbctl_ `db` key and `SecureBootSigningTool=sbsign` to `/etc/kernel/uki.conf` (_sbctl_ 0.18 rejects _systemd-sbsign_).
 4. Rebuilds the UKIs and snapshot entries.
-5. Signs `/usr/lib/systemd/boot/efi/systemd-bootx64.efi` into `systemd-bootx64.efi.signed` and runs `bootctl install --no-variables`. Other EFI binaries need confirmation.
+5. Copies systemd-boot signed by Garuda (`systemd-boot-garuda-signed`) to `systemd-bootx64.efi.signed` and runs `bootctl install --no-variables`. Its pacman hook does the same on updates, once the CA is in `db`. Other EFI binaries need confirmation.
 6. Fails if a UKI lacks a `.cmdline` section.
 
 Then turn Secure Boot on.

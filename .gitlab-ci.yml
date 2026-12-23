@@ -388,8 +388,19 @@ uki:
     - ./build.sh uki
     - |
       kernel="$(cat mkosi.output/root/usr/lib/modules/*/pkgbase)"
-      kver="$(pacman -Q --dbpath mkosi.output/root/var/lib/pacman "$kernel" | cut -d' ' -f2)"
-      printf '%s\n' "VERSION=$VERSION" "UKI_KERNEL=$kernel" "UKI_KERNEL_VERSION=$kver" >build.env
+      root_version() { pacman -Q --dbpath mkosi.output/root/var/lib/pacman "$1" | cut -d' ' -f2; }
+      kver="$(root_version "$kernel")"
+      sdver="$(root_version systemd)"
+    - ./build.sh uki -E KERNEL=linux-garuda-eac
+    - |
+      eac_kver="$(root_version linux-garuda-eac)"
+      # garuda-uki publishes both under one kernel version
+      if [ "$eac_kver" != "$kver" ]; then
+        echo "$kernel is $kver, linux-garuda-eac is $eac_kver" >&2
+        exit 1
+      fi
+      kernels="$kernel linux-garuda-eac"
+      printf '%s\n' "VERSION=$VERSION" "UKI_KERNELS=$kernels" "UKI_KERNEL_VERSION=$kver" "SYSTEMD_VERSION=$sdver" >build.env
 
       if [ "$CI_COMMIT_BRANCH" != "$CI_DEFAULT_BRANCH" ]; then
         echo "Not the default branch: built, not published"
@@ -402,13 +413,14 @@ uki:
       mkdir -p "$stage"
 
       # A checksum per name, so sha256sum -c works on the downloaded file
-      for suffix in "" -eac; do
-        file="garuda-$kernel-$VERSION$suffix.efi"
-        fixed="garuda-$kernel$suffix.efi"
+      for k in $kernels; do
+        file="garuda-$k-$VERSION.efi"
+        fixed="garuda-$k.efi"
         (cd mkosi.output && sha256sum "$fixed" >"$fixed.sha256")
         cp --reflink=auto "mkosi.output/$file" "mkosi.output/$file.sha256" "mkosi.output/$fixed.sha256" "$stage/"
         ln -s "$file" "$stage/$fixed"
       done
+      cp --reflink=auto mkosi.output/systemd-bootx64.efi.signed mkosi.output/systemd-bootx64.efi.signed.sha256 "$stage/"
 
       # Its presence tells publish:uki that the UKIs are signed
       if [ -n "${SB_KEY:-}" ]; then
@@ -417,6 +429,7 @@ uki:
   artifacts:
     paths:
       - mkosi.output/garuda-*.efi.sha256
+      - mkosi.output/systemd-bootx64.efi.signed.sha256
     reports:
       dotenv: build.env
     expire_in: 1 month
@@ -523,50 +536,66 @@ publish:uki:
   script:
     - |
       stage="/cache/publish/uki/$CI_PIPELINE_ID"
-      kernel="$UKI_KERNEL"
       kver="$UKI_KERNEL_VERSION"
-      packages="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/garuda-uki"
+      api="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic"
+      packages="$api/garuda-uki"
       upload() {
         curl --fail --retry 5 --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file "$stage/$2" "$packages/$1"
       }
-
-      for suffix in "" -eac; do
-        file="garuda-$kernel-$VERSION$suffix.efi"
-        fixed="garuda-$kernel$suffix.efi"
-        ci/cosign-blob.sh "$stage/$file.sha256"
-        ci/cosign-blob.sh "$stage/$fixed.sha256"
-
+      upload_signed() {
         for ext in "" .sha256 .sha256.sigstore.json; do
-          upload "$VERSION/$file$ext" "$file$ext"
-          upload "latest/$fixed$ext" "$fixed$ext"
+          upload "$1/$2$ext" "$2$ext"
         done
-      done
-
-      # The source of the garuda-uki package: signed UKIs per kernel version,
-      # never overwritten, so a pinned sha256 in its PKGBUILD stays valid
-      if [ ! -f "$stage/garuda-secureboot.crt" ]; then
-        echo "Unsigned build: nothing under the kernel version"
-      else
+      }
+      # Stops when the registry gives no answer
+      exists() {
         status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
-          --header "JOB-TOKEN: $CI_JOB_TOKEN" "$packages/$kver/garuda-$kernel.efi")" || status=000
+          --header "JOB-TOKEN: $CI_JOB_TOKEN" "$1")" || status=000
         case "$status" in
-          2?? | 3??)
-            echo "$kver exists already and stays as it is"
-            ;;
-          404)
-            for suffix in "" -eac; do
-              for ext in "" .sha256 .sha256.sigstore.json; do
-                upload "$kver/garuda-$kernel$suffix.efi$ext" "garuda-$kernel$suffix.efi$ext"
-              done
-            done
-
-            upload "$kver/garuda-secureboot.crt" garuda-secureboot.crt
-            ;;
+          2?? | 3??) return 0 ;;
+          404) return 1 ;;
           *)
-            echo "Cannot tell whether $kver exists (HTTP $status), nothing uploaded under it" >&2
+            echo "Cannot tell whether $1 exists (HTTP $status), nothing uploaded under it" >&2
             exit 1
             ;;
         esac
+      }
+
+      for k in $UKI_KERNELS; do
+        file="garuda-$k-$VERSION.efi"
+        fixed="garuda-$k.efi"
+        ci/cosign-blob.sh "$stage/$file.sha256"
+        ci/cosign-blob.sh "$stage/$fixed.sha256"
+
+        upload_signed "$VERSION" "$file"
+        upload_signed latest "$fixed"
+      done
+
+      # Never overwritten: the PKGBUILDs pin their sha256
+      if [ ! -f "$stage/garuda-secureboot.crt" ]; then
+        echo "Unsigned build: nothing under the kernel and systemd version"
+      else
+        (cd "$stage" && sha256sum garuda-secureboot.crt >garuda-secureboot.crt.sha256)
+
+        first="${UKI_KERNELS%% *}"
+        if exists "$packages/$kver/garuda-$first.efi"; then
+          echo "$kver exists already and stays as it is"
+        else
+          for k in $UKI_KERNELS; do
+            upload_signed "$kver" "garuda-$k.efi"
+          done
+          upload "$kver/garuda-secureboot.crt" garuda-secureboot.crt
+        fi
+
+        packages="$api/systemd-boot-signed"
+        if exists "$packages/$SYSTEMD_VERSION/systemd-bootx64.efi.signed"; then
+          echo "systemd-boot $SYSTEMD_VERSION exists already and stays as it is"
+        else
+          ci/cosign-blob.sh "$stage/systemd-bootx64.efi.signed.sha256"
+          upload_signed "$SYSTEMD_VERSION" systemd-bootx64.efi.signed
+          upload "$SYSTEMD_VERSION/garuda-secureboot.crt" garuda-secureboot.crt
+          upload "$SYSTEMD_VERSION/garuda-secureboot.crt.sha256" garuda-secureboot.crt.sha256
+        fi
       fi
 
       mkdir -p mkosi.output
@@ -575,4 +604,5 @@ publish:uki:
   artifacts:
     paths:
       - mkosi.output/garuda-*.efi.sha256.sigstore.json
+      - mkosi.output/systemd-bootx64.efi.signed.sha256.sigstore.json
     expire_in: 1 month

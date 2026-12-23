@@ -14,7 +14,7 @@ tools=/cache/image-builder-tools
 if [ "${1:-}" = prune ]; then
   # Small artifact files stay: GitLab uploads them after after_script
   find "$base/mkosi.output" -mindepth 1 -maxdepth 1 \( -name 'garuda-*.iso' -o -name 'garuda-*.qcow2' \
-    -o -name 'garuda-*.efi' -o -name garuda-distrobox -o -name garuda-oci -o -name 'garuda-*-tree' -o -name .oci-work \) -exec rm -rf {} +
+    -o -name 'garuda-*.efi' -o -name systemd-bootx64.efi.signed -o -name garuda-distrobox -o -name garuda-oci -o -name 'garuda-*-tree' -o -name .oci-work \) -exec rm -rf {} +
 
   # Leftovers of layers that mkosi.images no longer has, such as after a rename
   for file in "$base"/mkosi.output/.stamps/* "$base"/mkosi.output/.erofs/* "$base"/mkosi.output/*.vmlinuz; do
