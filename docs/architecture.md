@@ -324,7 +324,7 @@ The `root` layer installs `garuda-systemd-boot`:
 | File                                                            | Purpose                                                                       |
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `/etc/kernel/install.conf`                                      | `layout=uki`, the UKI is built by _ukify_                                     |
-| `/etc/kernel/tries`                                             | `3` boot tries                                                                |
+| `/usr/lib/kernel/tries`                                         | `3` boot tries, `/etc/kernel/tries` overrides it                              |
 | `/etc/kernel/uki.conf`                                          | _ukify_ settings, see [Installed systems](#installed-systems)                 |
 | `/usr/lib/kernel/install.d/95-garuda-fallback.install`          | second UKI with `initramfs-<pkgbase>-fallback.img`                            |
 | `/usr/share/libalpm/hooks/95-garuda-kernel-install.hook`        | after `90-dracut-install.hook`, runs `/usr/lib/garuda/kernel-install-uki add` |
@@ -341,12 +341,13 @@ The `root` layer installs `garuda-systemd-boot`:
 `snapper-support-sdboot` (`desktop`) gives each snapshot of `/` a boot entry, except _snap-pac_ `post`:
 
 1. `/usr/lib/snapper/plugins/50-snapper-sdboot` starts `snapper-sdboot.service` on snapshot changes.
-2. `snapper-sdboot sync` builds one UKI per kernel and initramfs, `EFI/snapper-sdboot/<pkgbase>-<version>-<initramfs hash>/snapshots.efi`, with one profile per snapshot (`rootflags=subvol=@/.snapshots/<number>/snapshot`). `50btrfs-snapshot-overlay` makes it writable in RAM.
-3. `loader/entries/snapper-sdboot-<number>.conf` selects it with `profile <n>`, sort key `snapper-sdboot`.
+2. `snapper-sdboot sync` builds one UKI per kernel, initramfs and command line, `EFI/snapper-sdboot/<pkgbase>-<version>-<hash>/snapshots.efi`, and next to it one PE addon per snapshot, `<number>.addon.efi` (`rootflags=subvol=@/.snapshots/<number>/snapshot`). `50btrfs-snapshot-overlay` makes the snapshot writable in RAM.
+3. `loader/entries/snapper-sdboot-<number>.conf` adds the addon with `extra`, sort key `snapper-sdboot`. This needs _systemd-boot_ 263 on the ESP. Until then `sync` changes nothing.
+4. Without its addon, the UKI names a subvolume that does not exist. The boot then fails instead of starting the normal system.
 
 The installer adds a "Fresh install" snapshot, see [Installer#Installation process](installer.md#installation-process).
 
-- Max 60 profiles per UKI. Pinned snapshots come first, then the newest.
+- Pinned snapshots come first, then the newest.
 - `/etc/snapper-sdboot.conf` sets `FREE_SPACE_FLOOR_MIB` (512 MiB), `MAX_GROUPS` (10) and skipped types. Groups beyond them get no entries.
 - `sdboot=pin` pins only the entry. snapper's cleanup still deletes the snapshot.
 
