@@ -7,6 +7,7 @@
 #   ./build.sh lima [mkosi args]
 #   ./build.sh iso <edition> [mkosi args]
 #   ./build.sh vm <edition> [mkosi args]
+#   ./build.sh nspawn <edition> [mkosi args]
 #   ./build.sh uki [mkosi args]
 #   ./build.sh clean old|layers|caches|all [--yes]
 #     removes old images, then the layers, then the caches, then the downloads
@@ -154,6 +155,11 @@ post_main() {
       timed "post: VM disk" post_vm "$2"
       timed "post: SBOM" write_sbom "$OUTPUT_DIR/garuda-vm.manifest" "garuda-vm-$2"
       ;;
+    nspawn)
+      mv "$OUTPUT_DIR/garuda-nspawn" "$OUTPUT_DIR/garuda-nspawn-$2"
+      mv "$OUTPUT_DIR/garuda-nspawn.manifest" "$OUTPUT_DIR/garuda-nspawn-$2.manifest"
+      timed "post: SBOM" write_sbom "$OUTPUT_DIR/garuda-nspawn-$2.manifest" "garuda-nspawn-$2"
+      ;;
     uki)
       timed "post: generic UKIs" post_uki
       ;;
@@ -253,7 +259,7 @@ main() {
       write_stamps
       run_post uki uki
       ;;
-    iso | vm)
+    iso | vm | nspawn)
       [[ $# -ge 1 ]] || die "$output needs an edition, for example: ./build.sh $output mokka"
       local edition="$1"
       shift
@@ -270,7 +276,11 @@ main() {
       else
         # The layers up to desktop, shared with the ISO build of the edition
         prepare_layers "$edition" base root desktop -- "${kernel_args[@]}" "$@"
-        remove_output "$OUTPUT_DIR/garuda-vm" "$OUTPUT_DIR/garuda-vm.raw"
+        if [[ "$output" == nspawn ]]; then
+          remove_output "$OUTPUT_DIR/garuda-nspawn" "$OUTPUT_DIR/garuda-nspawn-$edition"
+        else
+          remove_output "$OUTPUT_DIR/garuda-vm" "$OUTPUT_DIR/garuda-vm.raw"
+        fi
       fi
       run_mkosi
       write_stamps

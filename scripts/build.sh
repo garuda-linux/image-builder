@@ -25,7 +25,7 @@
 #                                          each item is a virt option without --, e.g. open,ram=8G
 #   build --tag[=<name>] oci|distrobox     build, then import into podman and docker,
 #                                          default name localhost/garuda-<output>:latest
-#   build iso|vm <edition>,<edition>... | all   one build per edition, a summary at the end
+#   build iso|vm|nspawn <edition>,<edition>... | all   one build per edition, a summary at the end
 #   build --notify ...                     desktop notification when a build or test ends,
 #                                          also with NOTIFY=1
 #   The edition of build test and build virt defaults to EDITION.
@@ -255,7 +255,7 @@ done
 output="${1:-}"
 edition="${2:-}"
 
-if [[ ("$output" == iso || "$output" == vm) && ("$edition" == *,* || "$edition" == all) ]]; then
+if [[ ("$output" == iso || "$output" == vm || "$output" == nspawn) && ("$edition" == *,* || "$edition" == all) ]]; then
   [[ "$test" == false && "$openqa" == false && "$virt" == false ]] ||
     die "--test, --openqa and --virt need a single edition"
 

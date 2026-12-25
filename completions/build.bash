@@ -102,7 +102,7 @@ _garuda_build_items() {
 
 _garuda_build() {
   local cur="${COMP_WORDS[COMP_CWORD]}" prev="${COMP_WORDS[COMP_CWORD - 1]}" root i output="" pos=0
-  local outputs="distrobox oci lima iso vm uki clean"
+  local outputs="distrobox oci lima iso vm nspawn uki clean"
   local options="--refresh-keys --fresh --rebuild-layer --explain --container --rebuild-builder --help"
   local layers="base root desktop live drivers live-initrd"
   local levels="old layers caches all"
@@ -166,7 +166,7 @@ _garuda_build() {
   local words=""
   case "$output:$pos" in
     :*) words="$outputs $options" ;;
-    iso:1 | vm:1) words="$(_garuda_build_editions "$root")" ;;
+    iso:1 | vm:1 | nspawn:1) words="$(_garuda_build_editions "$root")" ;;
     clean:1) words="$levels" ;;
     clean:2) words="--yes" ;;
   esac

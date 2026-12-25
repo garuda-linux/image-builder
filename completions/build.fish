@@ -160,7 +160,7 @@ complete -c build -n '__garuda_build_pkg_verb rm' -a '(__garuda_build_local_pack
 
 for cmd in build build.sh
     complete -c $cmd -f
-    complete -c $cmd -n __garuda_build_no_output -a 'distrobox oci lima iso vm uki' -d output
+    complete -c $cmd -n __garuda_build_no_output -a 'distrobox oci lima iso vm nspawn uki' -d output
     complete -c $cmd -n __garuda_build_no_output -a clean -d 'remove old images, layers, caches'
     complete -c $cmd -n __garuda_build_no_output -l refresh-keys -d 'download the chaotic keyring again'
     complete -c $cmd -n __garuda_build_no_output -l fresh -d 'rebuild every layer'
@@ -168,7 +168,7 @@ for cmd in build build.sh
     complete -c $cmd -n __garuda_build_no_output -l explain -d 'show which layers would be rebuilt'
     complete -c $cmd -n __garuda_build_no_output -l container -d 'build in the builder image'
     complete -c $cmd -n __garuda_build_no_output -l rebuild-builder -d 'build the builder image again'
-    complete -c $cmd -n '__garuda_build_at iso 1; or __garuda_build_at vm 1' -a '(__garuda_build_editions)' -d edition
+    complete -c $cmd -n '__garuda_build_at iso 1; or __garuda_build_at vm 1; or __garuda_build_at nspawn 1' -a '(__garuda_build_editions)' -d edition
     complete -c $cmd -n '__garuda_build_at clean 1' -a 'old layers caches all' -d level
     complete -c $cmd -n '__garuda_build_at clean 2' -l yes -d 'do not ask'
 end

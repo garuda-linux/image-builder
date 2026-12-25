@@ -19,6 +19,7 @@ flowchart LR
     distrobox[distrobox OCI image]
     lima[Lima disk]
     vm[VM image]
+    nspawn[nspawn root]
     uki[generic UKI]
     iso[live ISO]
   end
@@ -26,6 +27,7 @@ flowchart LR
   base ==> distrobox
   root ==> lima
   desktop ==> vm
+  desktop ==> nspawn
   root ==> uki
   root & desktop & drivers & live ==> iso
   initrd ==> iso
@@ -74,13 +76,14 @@ A layer directory can hold:
 
 An output is an mkosi profile in `mkosi.profiles/`:
 
-| Output      | Profile                     | Built from      | Result in `mkosi.output/`                   |
-| ----------- | --------------------------- | --------------- | ------------------------------------------- |
-| `distrobox` | `mkosi.profiles/distrobox/` | `base`          | `garuda-distrobox/`, an OCI image directory |
-| `oci`       | `mkosi.profiles/oci/`       | `base`          | `garuda-oci/`, an OCI image directory       |
-| `lima`      | `mkosi.profiles/lima/`      | `root`          | `garuda-lima-<version>.qcow2`               |
-| `iso`       | `mkosi.profiles/iso/`       | all five layers | `garuda-<edition>-<kernel>-<version>.iso`   |
-| `uki`       | `mkosi.profiles/uki/`       | `root`          | `garuda-<kernel>-<version>.efi`             |
+| Output      | Profile                     | Built from      | Result in `mkosi.output/`                    |
+| ----------- | --------------------------- | --------------- | -------------------------------------------- |
+| `distrobox` | `mkosi.profiles/distrobox/` | `base`          | `garuda-distrobox/`, an OCI image directory  |
+| `oci`       | `mkosi.profiles/oci/`       | `base`          | `garuda-oci/`, an OCI image directory        |
+| `lima`      | `mkosi.profiles/lima/`      | `root`          | `garuda-lima-<version>.qcow2`                |
+| `nspawn`    | `mkosi.profiles/nspawn/`    | `desktop`       | `garuda-nspawn-<edition>/`, a root directory |
+| `iso`       | `mkosi.profiles/iso/`       | all five layers | `garuda-<edition>-<kernel>-<version>.iso`    |
+| `uki`       | `mkosi.profiles/uki/`       | `root`          | `garuda-<kernel>-<version>.efi`              |
 
 `build.sh` parses the command line and calls the parts in `lib/`:
 
@@ -289,7 +292,7 @@ The images ship no pacman keyring.
 
 | System                        | Keyring made by                                          |
 | ----------------------------- | -------------------------------------------------------- |
-| Lima, VM image                | `pacman-init.service` on the first boot                  |
+| Lima, VM and nspawn image     | `pacman-init.service` on the first boot                  |
 | distrobox, also with `--init` | the `--pre-init-hooks` option at box creation            |
 | live ISO                      | `garuda-live-keyring.service`                            |
 | installed system              | the Calamares _postcfg_ module                           |

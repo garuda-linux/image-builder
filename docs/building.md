@@ -89,6 +89,7 @@ $ build pkg build --src ../garuda-dr460nized garuda-dr460nized-git
 # ./build.sh lima
 # ./build.sh iso mokka
 # ./build.sh vm mokka
+# ./build.sh nspawn mokka
 # ./build.sh uki
 ```
 
@@ -180,6 +181,7 @@ In `mkosi.output/`:
 | `garuda-lima-<version>.qcow2`                          | Lima disk image, UEFI only                    |
 | `garuda-<edition>-<kernel>-<version>.iso`              | live ISO with `.sha256` and `.manifest` files |
 | `garuda-vm-<edition>-<version>.qcow2`                  | see [VM image](#vm-image)                     |
+| `garuda-nspawn-<edition>/`                             | see [nspawn image](#nspawn-image)             |
 | `garuda-<kernel>-<version>.efi`                        | see [Generic UKI](#generic-uki)               |
 | `garuda-<edition>.iso`, `garuda-lima.qcow2`            | links to the newest build                     |
 | `<output>.manifest`, `garuda-<edition>.iso.manifest`   | JSON package list                             |
@@ -222,6 +224,15 @@ Usage:
 
 - Virtual size 40 GB. Root grows on boot (`/usr/lib/repart.d/50-root.conf`), so `qemu-img resize` works.
 - In virt-manager use _Import existing disk image_ and UEFI firmware. Or use `vm-test`, see [Testing#VM image](testing.md#vm-image).
+
+## nspawn image
+
+`./build.sh nspawn <edition>` copies the `desktop` layer of the edition into `mkosi.output/garuda-nspawn-<edition>/` (`mkosi.profiles/nspawn`), a root directory for `systemd-nspawn --boot`. It is not published.
+
+- `60-nspawn.preset` turns off the display manager, _NetworkManager_ and the units for hardware, clock and file systems. `systemd-networkd` configures the `host0` interface.
+- `pacman-init.service` creates the pacman keyring on the first boot.
+- It has no user and no password. The user of the image adds them, for example _systemd-claude_.
+- The kernel of the `root` layer is included, but not used.
 
 ## Generic UKI
 

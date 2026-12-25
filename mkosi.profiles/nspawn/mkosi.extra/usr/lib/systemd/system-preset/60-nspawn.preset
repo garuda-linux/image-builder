@@ -1,0 +1,34 @@
+# Sorts before the presets of the desktop layer, so it wins
+
+# The host side of the veth link expects systemd-networkd, and Arch's 90-systemd.preset
+# would enable it if the desktop layer did not disable it
+enable systemd-networkd.service
+enable systemd-networkd.socket
+disable NetworkManager.service
+
+enable pacman-init.service
+
+# No seat, no virtual consoles
+disable plasmalogin.service
+disable sddm.service
+disable gdm.service
+disable lightdm.service
+disable greetd.service
+disable cosmic-greeter.service
+disable kmsconvt@.service
+disable bootvine.service
+disable bootvine-shutdown.service
+
+# Hardware, kernel, clock and file systems belong to the host
+disable bluetooth.service
+disable ModemManager.service
+disable power-profiles-daemon.service
+disable systemd-timesyncd.service
+disable systemd-oomd.service
+disable linux-modules-cleanup.service
+disable garuda-boot-check.service
+disable btrfs-balance.timer
+disable btrfs-defrag.timer
+disable btrfs-scrub.timer
+disable btrfs-trim.timer
+disable snapper-cleanup.timer
