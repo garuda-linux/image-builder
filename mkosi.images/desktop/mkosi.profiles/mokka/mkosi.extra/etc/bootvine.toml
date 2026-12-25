@@ -1,0 +1,11 @@
+# bootvine header colors on Garuda Mokka. The numbers are palette slots from /etc/bootvine-kmscon.toml.
+# After a change, rebuild the initramfs.
+[colors.header]
+# Mauve text on all three segments
+segment-text = 13
+# hostname: Surface1
+host-background = 10
+# OS: Surface0
+system-background = 4
+# kernel: Crust
+kernel-background = 0

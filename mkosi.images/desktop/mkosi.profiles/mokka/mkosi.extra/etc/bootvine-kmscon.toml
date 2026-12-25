@@ -1,0 +1,34 @@
+# kmscon config of bootvine on Garuda Mokka, used instead of /usr/lib/garuda/bootvine-kmscon.toml.
+# No [keyboard] table here: the dracut module of garuda-bootvine-kmscon appends one in the initramfs.
+# After a change, rebuild the initramfs.
+[terminal]
+reset-env = false
+
+[mouse]
+enabled = false
+
+[font]
+name = "JetBrainsMono Nerd Font Mono"
+size = 0
+
+# Catppuccin Mocha. blue (4), light-green (10) and light-magenta (13) hold Surface0, Surface1 and Mauve for /etc/bootvine.toml
+[palette]
+name = "custom"
+black = "#11111b"
+red = "#f38ba8"
+green = "#a6e3a1"
+yellow = "#f9e2af"
+blue = "#313244"
+magenta = "#cba6f7"
+cyan = "#94e2d5"
+light-grey = "#bac2de"
+dark-grey = "#6c7086"
+light-red = "#f38ba8"
+light-green = "#45475a"
+light-yellow = "#f9e2af"
+light-blue = "#b4befe"
+light-magenta = "#cba6f7"
+light-cyan = "#89dceb"
+white = "#cdd6f4"
+foreground = "#cdd6f4"
+background = "#1e1e2e"
