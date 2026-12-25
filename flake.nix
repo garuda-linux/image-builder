@@ -45,7 +45,7 @@
         inputs.pre-commit-hooks.lib.${pkgs.stdenv.hostPlatform.system}.run {
           package = pkgs.prek;
           hooks = {
-            commitizen.enable = true;
+            convco.enable = true;
             commit-scope = {
               enable = true;
               name = "Commit message scope";

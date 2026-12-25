@@ -327,7 +327,7 @@ The `root` layer installs `garuda-systemd-boot`:
 | File                                                            | Purpose                                                                       |
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `/etc/kernel/install.conf`                                      | `layout=uki`, the UKI is built by _ukify_                                     |
-| `/usr/lib/kernel/tries`                                         | `3` boot tries, `/etc/kernel/tries` overrides it                              |
+| `/etc/kernel/tries`                                             | `3` boot tries, _sbctl_ reads them only from here                             |
 | `/etc/kernel/uki.conf`                                          | _ukify_ settings, see [Installed systems](#installed-systems)                 |
 | `/usr/lib/kernel/install.d/95-garuda-fallback.install`          | second UKI with `initramfs-<pkgbase>-fallback.img`                            |
 | `/usr/share/libalpm/hooks/95-garuda-kernel-install.hook`        | after `90-dracut-install.hook`, runs `/usr/lib/garuda/kernel-install-uki add` |
