@@ -1,3 +1,6 @@
+# kmscon palette for the bootvine boot tree on Garuda Cinnamon (Sweet colors).
+# Slots 0, 4 and 10 are the header backgrounds, slot 13 the header text,
+# see /etc/bootvine.toml. After a change, rebuild the initramfs.
 [terminal]
 reset-env = false
 
@@ -10,17 +13,20 @@ size = 0
 
 [palette]
 name = "custom"
-black = "#161925"
+# slot 0: bootvine kernel segment (Sweet night)
+black = "#1e2233"
 red = "#ed254e"
 green = "#71f79f"
 yellow = "#f9dc5c"
-blue = "#7cb7ff"
+# slot 4: bootvine system segment (Sweet faint)
+blue = "#282c34"
 magenta = "#c74ded"
 cyan = "#00c1e4"
 light-grey = "#dcdfe4"
 dark-grey = "#697388"
 light-red = "#ed254e"
-light-green = "#71f79f"
+# slot 10: bootvine host segment (Sweet night)
+light-green = "#1e2233"
 light-yellow = "#f9dc5c"
 light-blue = "#7cb7ff"
 light-magenta = "#c74ded"
