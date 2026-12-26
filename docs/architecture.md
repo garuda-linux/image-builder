@@ -111,6 +111,7 @@ A GPT image made by _systemd-repart_, like [KDE Linux](https://invent.kde.org/kd
 3. The initrd comes from `live-initrd` (`Include=mkosi-initrd`), with `dm-verity`, `loop`, USB, SD card and ATA drivers.
    - _bootvine_ shows boot jobs on `tty12` inside _kmscon_.
    - `garuda-bootvine-kmscon` (`desktop` and live initrd) has the font, the `bootvine.service.d` and `bootvine-shutdown.service.d` drop-ins and a dracut module.
+   - The palette is in `etc/kmscon/bootvine.toml` of the edition profile. An optional `etc/bootvine.toml` assigns its slots to parts of the screen. Editions share `live-initrd`, so the UKI gets both files as an extra initrd.
    - If kmscon fails, `/usr/lib/garuda/bootvine-kmscon` runs plain _bootvine_ on `tty12`.
 4. One UKI, `EFI/Linux/garuda.efi`, with one profile and `.cmdline` per boot entry (`ukify --profile`, `--join-profile`).
    - Entries: open source and NVIDIA, each normal, `copytoram` and persistence, plus "verify the medium". Profile 0 is the default.
@@ -235,11 +236,11 @@ Local UKIs are unsigned. `garuda-secureboot-sdboot` (`root` layer) sets up Secur
 `--install`:
 
 1. Creates keys with `sbctl create-keys`, unless they exist.
-2. Enrolls them with `sbctl enroll-keys --microsoft --custom`, with the Garuda CA for systemd-boot and the [generic UKIs](building.md#generic-uki). With keys already enrolled, it appends the CA to `db`.
-3. Appends a `[UKI]` section with the _sbctl_ `db` key and `SecureBootSigningTool=sbsign` to `/etc/kernel/uki.conf` (_sbctl_ 0.18 rejects _systemd-sbsign_).
-4. Rebuilds the UKIs and snapshot entries.
-5. Copies systemd-boot signed by Garuda (`systemd-boot-garuda-signed`) to `systemd-bootx64.efi.signed` and runs `bootctl install --no-variables`. Its pacman hook does the same on updates, once the CA is in `db`. Other EFI binaries need confirmation.
-6. Fails if a UKI lacks a `.cmdline` section.
+2. Appends a `[UKI]` section with the _sbctl_ `db` key and `SecureBootSigningTool=sbsign` to `/etc/kernel/uki.conf` (_sbctl_ 0.18 rejects _systemd-sbsign_).
+3. Rebuilds the UKIs and snapshot entries.
+4. Copies systemd-boot signed by Garuda (`systemd-boot-garuda-signed`) to `systemd-bootx64.efi.signed` and runs `bootctl install --no-variables`. Its pacman hook does the same on updates, once the CA is in `db`. Other EFI binaries need confirmation.
+5. Fails if a UKI lacks a `.cmdline` section.
+6. Enrolls the keys with `sbctl enroll-keys --microsoft --custom`, with the Garuda CA for systemd-boot and the [generic UKIs](building.md#generic-uki). With keys already enrolled, it appends the CA to `db` before step 2 instead.
 
 Then turn Secure Boot on.
 

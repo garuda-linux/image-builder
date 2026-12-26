@@ -167,6 +167,20 @@ build_live_uki() {
   mkdir -p "$work" "$esp/EFI/Linux"
   sed "s/^PRETTY_NAME=.*/PRETTY_NAME=\"Garuda Linux $edition\"/" "$tree/usr/lib/os-release" >"$work/os-release"
 
+  # Editions share live-initrd, so the bootvine colors of the edition come as an extra initrd
+  local file colors=() color_args=()
+  for file in etc/bootvine.toml etc/kmscon/bootvine.toml; do
+    if [[ -f "$tree/$file" ]]; then
+      colors+=("$file type=file mode=0644 contents=$tree/$file")
+    fi
+  done
+  if ((${#colors[@]} > 0)); then
+    printf '%s\n' '#mtree' "/set uid=0 gid=0 time=$SOURCE_DATE_EPOCH" 'etc type=dir mode=0755' \
+      'etc/kmscon type=dir mode=0755' "${colors[@]}" |
+      bsdtar --format=newc -cf "$work/colors.cpio" @-
+    color_args=(--initrd="$work/colors.cpio")
+  fi
+
   log "Building the boot UKI"
   local n=0 id title args joins=()
   while IFS='|' read -r id title args; do
@@ -183,7 +197,8 @@ build_live_uki() {
   local sign_args=()
   mapfile -t sign_args < <(sb_ukify_args)
   ukify build --stub="$stubs/linuxx64.efi.stub" --linux="$tree/usr/lib/modules/$kver/vmlinuz" \
-    --initrd="$tree/boot/amd-ucode.img" --initrd="$tree/boot/intel-ucode.img" --initrd="$initrd" \
+    --initrd="$tree/boot/amd-ucode.img" --initrd="$tree/boot/intel-ucode.img" \
+    --initrd="$initrd" "${color_args[@]}" \
     --uname="$kver" --os-release="@$work/os-release" \
     --profile="@$work/0.profile" --cmdline="@$work/0.cmdline" "${joins[@]}" \
     "${sign_args[@]}" --output="$esp/EFI/Linux/garuda.efi" >/dev/null

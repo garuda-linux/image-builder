@@ -1,0 +1,30 @@
+[terminal]
+reset-env = false
+
+[mouse]
+enabled = false
+
+[font]
+name = "JetBrainsMono Nerd Font Mono"
+size = 0
+
+[palette]
+name = "custom"
+black = "#282a33"
+red = "#fc4138"
+green = "#6dcfa7"
+yellow = "#f27835"
+blue = "#5294e2"
+magenta = "#b48ead"
+cyan = "#a9caf0"
+light-grey = "#d3dae3"
+dark-grey = "#7c818c"
+light-red = "#fc4138"
+light-green = "#6dcfa7"
+light-yellow = "#f27835"
+light-blue = "#5294e2"
+light-magenta = "#b48ead"
+light-cyan = "#a9caf0"
+white = "#ffffff"
+foreground = "#e0e5eb"
+background = "#282a33"

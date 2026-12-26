@@ -1,4 +1,4 @@
-# bootvine header colors on Garuda Mokka. The numbers are palette slots from /etc/bootvine-kmscon.toml.
+# bootvine header colors on Garuda Mokka. The numbers are palette slots from /etc/kmscon/bootvine.toml.
 # After a change, rebuild the initramfs.
 [colors.header]
 # Mauve text on all three segments
