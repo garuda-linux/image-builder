@@ -11,6 +11,13 @@ readonly UKI_CMDLINE_COMMON="rw rootflags=subvol=@,x-systemd.device-timeout=0 lu
 # Epic requires lockdown and no kexec. lsm= keeps the BPF LSM of linux-garuda-eac.
 readonly UKI_CMDLINE_EAC="lockdown=integrity module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1 intel_iommu=on iommu.passthrough=0 lsm=landlock,lockdown,yama,integrity,bpf"
 
+readonly UKI_PROFILE_EAC="CONDITION_SECUREBOOT=yes
+CONDITION_TPM=yes"
+
+# systemd-boot sorts EFI/Linux by IMAGE_ID. With the one of the installed kernels,
+# the EAC UKI can come first and be the default.
+readonly UKI_IMAGE_ID_EAC="garuda-eac"
+
 # ukify_signed <uki> <ukify build args>...: signed when SB_KEY is set, with a
 # <uki>.sha256 next to it
 ukify_signed() {
@@ -27,17 +34,19 @@ ukify_signed() {
 
 build_generic_uki() {
   local tree="$1" kver="$2" kernel="$3" work="$4" uki="$5" title="$6" cmdline="$7"
+  shift 7
   local initrd="$tree/boot/initramfs-$kernel-fallback.img"
   [[ -f "$initrd" ]] || die "$initrd not found, dracut-install-garuda builds it in the root layer"
 
   # Its own title in the boot menu
   sed "s/^PRETTY_NAME=\"\(.*\)\"$/PRETTY_NAME=\"\1 ($title)\"/" "$tree/usr/lib/os-release" >"$work/os-release"
+  [[ "$kernel" != *-eac ]] || sed -i "s/^IMAGE_ID=.*/IMAGE_ID=$UKI_IMAGE_ID_EAC/" "$work/os-release"
   echo "$cmdline" >"$work/cmdline"
 
   # The initramfs of dracut has the microcode already
   ukify_signed "$uki" --stub="$tree/usr/lib/systemd/boot/efi/linuxx64.efi.stub" \
     --linux="$tree/usr/lib/modules/$kver/vmlinuz" --initrd="$initrd" \
-    --uname="$kver" --os-release="@$work/os-release" --cmdline="@$work/cmdline"
+    --uname="$kver" --os-release="@$work/os-release" --cmdline="@$work/cmdline" "$@"
 }
 
 post_uki() {
@@ -51,7 +60,8 @@ post_uki() {
 
   local uki="$OUTPUT_DIR/garuda-$kernel-$VERSION.efi"
   if [[ "$kernel" == *-eac ]]; then
-    build_generic_uki "$tree" "$kver" "$kernel" "$work" "$uki" "Easy Anti-Cheat" "$UKI_CMDLINE_COMMON $UKI_CMDLINE_EAC"
+    build_generic_uki "$tree" "$kver" "$kernel" "$work" "$uki" "Easy Anti-Cheat" "$UKI_CMDLINE_COMMON $UKI_CMDLINE_EAC" \
+      --profile="$UKI_PROFILE_EAC"
   else
     build_generic_uki "$tree" "$kver" "$kernel" "$work" "$uki" "generic" "$UKI_CMDLINE_COMMON"
     sign_systemd_boot "$tree"

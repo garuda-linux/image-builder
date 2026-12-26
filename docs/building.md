@@ -249,6 +249,7 @@ Usage:
 - Installs with `/dev/mapper/luks-…` in `/etc/fstab` end in emergency mode. Use `UUID=`, see [Installer#Encryption](installer.md#encryption).
 - Missing modules such as `zram` leave the boot degraded.
 - The EAC UKI boots `linux-garuda-eac` of the [linux-garuda](https://gitlab.com/garuda-linux/applications/linux-garuda) repository. It loads no DKMS modules and disables hibernation.
+- _systemd-boot_ 263 hides the EAC UKI without Secure Boot or a TPM (`CONDITION_SECUREBOOT=`, `CONDITION_TPM=`). Its `IMAGE_ID` sorts it after the installed kernels. Both need the UKI in `EFI/Linux`.
 - `garuda-<kernel>.efi` links to the newest build.
 - The generic run also signs systemd-boot of the root into `systemd-bootx64.efi.signed`.
 - Installed systems get them from `garuda-uki`, `garuda-uki-eac` and `systemd-boot-garuda-signed` of [pkgbuilds](https://gitlab.com/garuda-linux/pkgbuilds).
