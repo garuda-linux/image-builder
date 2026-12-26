@@ -156,6 +156,8 @@ openqa:{edition}:{scenario}:
     entrypoint: [""]
   tags: [nix-privileged]
   needs: ["iso:{edition}"]
+  # The VMs use 6 to 12 GB each. More than one per group starves kernel builds on the same host
+  resource_group: {group}
   interruptible: true
   timeout: {timeout}
   # 77: unsigned ISO in the secureboot scenario, see ci/openqa-gate.sh
@@ -348,7 +350,10 @@ def main():
         )
 
         for scenario, timeout in OPENQA_SCENARIOS.items() if openqa else ():
-            sys.stdout.write(OPENQA_JOB.format(edition=edition, scenario=scenario, timeout=timeout, staging=STAGING))
+            group = f"openqa-{scenario}" if scenario in ("install", "encrypted") else "openqa"
+            sys.stdout.write(
+                OPENQA_JOB.format(edition=edition, scenario=scenario, timeout=timeout, group=group, staging=STAGING)
+            )
 
         sys.stdout.write(
             MIRROR_JOB.format(edition=edition, kind=kind, root=root, dry_run="1" if dry_run == "true" else "")

@@ -132,8 +132,10 @@ Tests run on the build host. Results go to `https://openqa.garudalinux.org` (inf
 4. Starts a worker with class `garuda-ci-<job ID>` and `TERMINATE_AFTER_JOBS_DONE`.
 5. Runs `openqa-cli schedule --monitor` for that class.
 
+- At most three openQA jobs run at the same time, across all pipelines: one `install`, one `encrypted` and one of the other scenarios (resource groups `openqa-install`, `openqa-encrypted` and `openqa`). Their VMs get at most 24 GB together, the rest is for the other builds of the host.
 - Artifacts: `openqa-worker.log` and `tailscaled.log`.
 - `encrypted` uses `virtio-vga-gl`, see [GPU for virgl](#gpu-for-virgl).
+- CI records no video (`NOVIDEO=1`). The server refuses the upload of a long run with HTTP 413, and openQA then marks the job as incomplete.
 - `secureboot` needs a signed ISO (`SB_*` variables of [Publishing](#publishing)). Without `EFI/garuda/garuda-secureboot.cer` in the ESP, the gate exits 77 as an allowed failure.
 - Staging: `/publish/iso/<edition>/staging/<pipeline>/`. `cleanup:<edition>` or the next `staging-cleanup` deletes it. Retrying `openqa:<edition>:<scenario>` or `publish:<edition>` after a newer pipeline started finds no ISO.
 - `staging-cleanup` needs `READ_PIPELINES` for the job token or `STAGING_API_TOKEN` (`read_api`, masked and protected).

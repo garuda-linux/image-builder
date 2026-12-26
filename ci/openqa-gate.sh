@@ -33,7 +33,7 @@ worker_log="$PWD/openqa-worker.log"
 
 ts_socket=/run/tailscale/tailscaled.sock
 distri="$(mktemp -d)"
-trap 'rm -rf "${scenarios:-}" "$distri" "${iso_file_disk:-}"; tailscale --socket="$ts_socket" logout >/dev/null 2>&1 || true' EXIT
+trap 'rm -rf "${scenarios:-}" "$distri" "${iso_file_disk:-}"; [ ! -S "$ts_socket" ] || tailscale --socket="$ts_socket" logout || echo "Tailscale logout failed, the node stays in the Tailnet" >&2' EXIT
 
 # The QEMU settings of the scenario, and the scripts it needs before the VM
 # starts, come from the tested version of the test repository
@@ -123,6 +123,8 @@ declare -A job_settings=(
   [UEFI_PFLASH_CODE]=/usr/share/garuda-openqa/ovmf-code.bin
   [UEFI_PFLASH_VARS]=/usr/share/garuda-openqa/ovmf-vars.bin
   [QEMUVGA]=virtio
+  # The server refuses the video of a long run (413), which fails the job
+  [NOVIDEO]=1
 )
 for setting in "${settings[@]}"; do
   job_settings[${setting%%=*}]="${setting#*=}"
