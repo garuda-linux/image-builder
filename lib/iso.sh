@@ -136,15 +136,17 @@ install_boot_loader() {
 boot_profiles() {
   local free="driver=free nouveau.modeset=1 i915.modeset=1 radeon.modeset=1"
   local nonfree="driver=nonfree nouveau.modeset=0 i915.modeset=1 radeon.modeset=1"
+  local confirm="CONFIRM=The first start with persistence adds a partition to the free space of this USB stick."
 
-  printf '%s|%s|%s\n' \
-    free "open source drivers" "$free" \
-    nonfree "proprietary drivers (NVIDIA)" "$nonfree" \
-    free-copytoram "open source drivers, copied to RAM" "$free copytoram checksum=y" \
-    nonfree-copytoram "proprietary drivers (NVIDIA), copied to RAM" "$nonfree copytoram checksum=y" \
-    free-persistence "open source drivers, with persistence" "$free persistence" \
-    nonfree-persistence "proprietary drivers (NVIDIA), with persistence" "$nonfree persistence" \
-    verify "verify the medium, then boot (open source drivers)" "$free checksum=y"
+  # The last field is an optional CONFIRM= or CONDITION_*= line of the .profile section, see systemd-stub(7)
+  printf '%s|%s|%s|%s\n' \
+    free "open source drivers" "$free" "" \
+    nonfree "proprietary drivers (NVIDIA)" "$nonfree" "" \
+    free-copytoram "open source drivers, copied to RAM" "$free copytoram checksum=y" "" \
+    nonfree-copytoram "proprietary drivers (NVIDIA), copied to RAM" "$nonfree copytoram checksum=y" "" \
+    free-persistence "open source drivers, with persistence" "$free persistence" "$confirm" \
+    nonfree-persistence "proprietary drivers (NVIDIA), with persistence" "$nonfree persistence" "$confirm" \
+    verify "verify the medium, then boot (open source drivers)" "$free checksum=y" ""
 }
 
 # One signature covers kernel, initrd and the verity root hashes on the command
@@ -182,9 +184,9 @@ build_live_uki() {
   fi
 
   log "Building the boot UKI"
-  local n=0 id title args joins=()
-  while IFS='|' read -r id title args; do
-    printf 'ID=%s\nTITLE=%s\n' "$id" "$title" >"$work/$n.profile"
+  local n=0 id title args key joins=()
+  while IFS='|' read -r id title args key; do
+    printf 'ID=%s\nTITLE=%s\n%s\n' "$id" "$title" "$key" >"$work/$n.profile"
     echo "$common $args" >"$work/$n.cmdline"
     if ((n > 0)); then
       ukify build --stub="$stubs/addonx64.efi.stub" --profile="@$work/$n.profile" \

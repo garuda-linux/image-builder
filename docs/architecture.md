@@ -115,6 +115,8 @@ A GPT image made by _systemd-repart_, like [KDE Linux](https://invent.kde.org/kd
    - If kmscon fails, `/usr/lib/garuda/bootvine-kmscon` runs plain _bootvine_ on `tty12`.
 4. One UKI, `EFI/Linux/garuda.efi`, with one profile and `.cmdline` per boot entry (`ukify --profile`, `--join-profile`).
    - Entries: open source and NVIDIA, each normal, `copytoram` and persistence, plus "verify the medium". Profile 0 is the default.
+   - `boot_profiles` in `lib/iso.sh` can give an entry a `CONFIRM=` or `CONDITION_*=` key (_systemd-boot_ 263). The persistence entries ask for `YES`, since they write to the USB stick.
+   - _systemd-boot_ reads these keys only from UKIs in `EFI/Linux`, not from entries of `bootctl link`.
    - Menu titles: `Garuda Linux <edition> (<title>)`.
    - The FAT ESP holds the UKI, the boot loader and _memtest86+_ in `EFI/garuda/`, see [Secure Boot](#secure-boot).
 5. _systemd-repart_ writes the image from `iso-work/repart.d/` with `CopyBlocks=`.
