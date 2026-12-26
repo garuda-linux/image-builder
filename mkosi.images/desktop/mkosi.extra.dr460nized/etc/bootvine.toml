@@ -1,0 +1,11 @@
+# bootvine header colors on Garuda Dr460nized. The numbers are palette slots from /etc/kmscon/bootvine.toml.
+# After a change, rebuild the initramfs.
+[colors.header]
+# Sweet magenta text on all three segments
+segment-text = 13
+# hostname: night
+host-background = 10
+# OS: faint
+system-background = 4
+# kernel: night
+kernel-background = 0
