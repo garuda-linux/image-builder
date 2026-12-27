@@ -29,11 +29,12 @@ RUN set -e; \
 
 # ntfsprogs-extra has mkntfs and ntfscp for the ISO file disk of the encrypted
 # scenario. qemu-ui-opengl, Mesa and libgbm1 give QEMU egl-headless for virgl.
-# mtools reads the ESP of the ISO for the Secure Boot certificate.
+# mtools reads the ESP of the ISO for the Secure Boot certificate. swtpm is the
+# TPM of the encrypted scenario.
 # Package versions are not pinned: Tumbleweed is rolling and zypper resolves the versions of the base image.
 # hadolint ignore=DL3037
 RUN zypper -n install --no-recommends 'perl(Inline::Python)' qemu-ovmf-x86_64 \
-        ntfsprogs ntfsprogs-extra mtools qemu-ui-opengl Mesa-dri Mesa-libEGL1 libgbm1 \
+        ntfsprogs ntfsprogs-extra mtools swtpm qemu-ui-opengl Mesa-dri Mesa-libEGL1 libgbm1 \
     && zypper -n clean --all \
     && perl -MInline::Python -e 1
 
