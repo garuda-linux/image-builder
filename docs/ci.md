@@ -18,8 +18,9 @@
 3. Build the builder image: run a web pipeline on the default branch with `only_builder`.
 4. Add a weekly pipeline schedule on the default branch under _Build > Pipeline schedules_.
 5. With openQA: add a second weekly schedule with the input `only_openqa_image`, see [openQA](#openqa).
-6. Under _Settings > CI/CD > Variables_, set _Minimum role to use pipeline variables_ to _No one allowed_. Otherwise a pipeline variable can replace `BUILDER_IMAGE`.
-7. Under _Settings > Packages and registries > Container registry > Protected container repositories_, allow only maintainers to push and delete `builder` and `openqa*`.
+6. Add an hourly schedule with the input `only_uki`. It builds and publishes the UKIs when a kernel or systemd version is not in the package registry yet (`ci/uki-outdated.sh`).
+7. Under _Settings > CI/CD > Variables_, set _Minimum role to use pipeline variables_ to _No one allowed_. Otherwise a pipeline variable can replace `BUILDER_IMAGE`.
+8. Under _Settings > Packages and registries > Container registry > Protected container repositories_, allow only maintainers to push and delete `builder` and `openqa*`.
 
 ### Protected refs
 
@@ -195,6 +196,7 @@ Inputs (`spec:inputs` in `.gitlab-ci.yml`) work in web pipelines, schedules and 
 | `iso_compression`   | `balanced` (default), `max`                     | ISO compression                                       |
 | `only_builder`      | `false` (default), `true`                       | runs `builder`, `openqa-image` and `staging-cleanup`  |
 | `only_openqa_image` | `false` (default), `true`                       | runs `openqa-image` only                              |
+| `only_uki`          | `false` (default), `true`                       | runs `uki` and `publish:uki` if a version is missing  |
 | `mirror_kind`       | `release` (default), `latest`                   | source of `mirror:<edition>`, see [Mirrors](#mirrors) |
 | `mirror_root`       | `image-builder` (default), `image-builder-test` | target of `mirror:<edition>`                          |
 | `mirror_dry_run`    | `false` (default), `true`                       | list only                                             |

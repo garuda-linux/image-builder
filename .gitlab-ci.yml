@@ -30,6 +30,10 @@ spec:
       description: Build the openQA images, nothing else. For their own schedule
       type: boolean
       default: false
+    only_uki:
+      description: Build the UKIs when the repositories have a new kernel or systemd, nothing else. For their own schedule
+      type: boolean
+      default: false
     mirror_kind:
       description: The directory that mirror:<edition> copies, latest for a test
       default: release
@@ -67,6 +71,7 @@ variables:
   BUILD_EDITIONS: " $[[ inputs.editions ]]"
   ONLY_BUILDER: " $[[ inputs.only_builder ]]"
   ONLY_OPENQA_IMAGE: " $[[ inputs.only_openqa_image ]]"
+  ONLY_UKI: " $[[ inputs.only_uki ]]"
 
 # ISOs use stamps instead, see ci/iso_pipeline.py
 .paths:
@@ -107,8 +112,8 @@ variables:
   editions: &no_editions
     if: $BUILD_EDITIONS =~ /[a-z]/
     when: never
-  images: &no_images_only
-    if: $ONLY_BUILDER =~ /true/ || $ONLY_OPENQA_IMAGE =~ /true/
+  only: &no_only_inputs
+    if: $ONLY_BUILDER =~ /true/ || $ONLY_OPENQA_IMAGE =~ /true/ || $ONLY_UKI =~ /true/
     when: never
   default_branch: &default_branch_only
     if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
@@ -118,7 +123,7 @@ variables:
 .output_rules:
   rules:
     - *protected_only
-    - *no_images_only
+    - *no_only_inputs
     - *no_api
     - *no_editions
     - *schedule
@@ -151,7 +156,7 @@ builder:
     - docker push "$BUILDER_IMAGE"
 
 # The staging directories of failed or canceled pipelines, which their own
-# cleanup: job never reaches. Runs on every protected pipeline, also without ISO jobs.
+# cleanup: job never reaches. Runs on every other protected pipeline, also without ISO jobs.
 staging-cleanup:
   stage: builder
   image: $BUILDER_IMAGE
@@ -161,6 +166,9 @@ staging-cleanup:
   allow_failure: true
   rules:
     - *protected_only
+    # Hourly, it would leave no time to retry a failed openQA job
+    - if: $ONLY_UKI =~ /true/
+      when: never
     - when: on_success
   variables:
     GIT_DEPTH: 1
@@ -195,7 +203,7 @@ lint:
   image: $BUILDER_IMAGE
   interruptible: true
   rules:
-    - *no_images_only
+    - *no_only_inputs
     # The distrobox, Lima and UKI jobs of the default branch wait for it
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       interruptible: false
@@ -210,7 +218,7 @@ flake-check:
   tags: [nix]
   interruptible: true
   rules:
-    - *no_images_only
+    - *no_only_inputs
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       interruptible: false
     - when: on_success
@@ -224,7 +232,7 @@ iso:generate:
   image: $BUILDER_IMAGE
   interruptible: true
   rules:
-    - *no_images_only
+    - *no_only_inputs
     - *schedule
     - *web
     - when: on_success
@@ -243,7 +251,7 @@ iso:
   stage: build
   needs: ["iso:generate", lint, flake-check]
   rules:
-    - *no_images_only
+    - *no_only_inputs
     - when: on_success
   variables:
     BUILDER_IMAGE: $CI_REGISTRY_IMAGE/builder:latest
@@ -374,6 +382,10 @@ uki:
     name: signing
     action: access
   rules:
+    - *protected_only
+    - *no_api
+    - if: $ONLY_UKI =~ /true/
+      interruptible: false
     - !reference [.output_rules, rules]
     - if: $CI_COMMIT_MESSAGE =~ /\[build (all|uki)\]/
       interruptible: false
@@ -385,6 +397,17 @@ uki:
       changes: [mkosi.profiles/uki/**/*, lib/uki.sh]
       interruptible: false
   script:
+    - |
+      if [[ "$ONLY_UKI" == *true* ]]; then
+        outdated="$(ci/uki-outdated.sh)"
+
+        if [ -z "$outdated" ]; then
+          echo "Nothing new to build"
+          exit 0
+        fi
+
+        echo "Not published yet: $outdated"
+      fi
     - ./build.sh uki
     - |
       kernel="$(cat mkosi.output/root/usr/lib/modules/*/pkgbase)"
@@ -535,6 +558,11 @@ publish:uki:
     - !reference [uki, rules]
   script:
     - |
+      if [ -z "${UKI_KERNELS:-}" ]; then
+        echo "The uki job built nothing"
+        exit 0
+      fi
+
       stage="/cache/publish/uki/$CI_PIPELINE_ID"
       kver="$UKI_KERNEL_VERSION"
       api="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic"
