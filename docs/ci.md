@@ -113,7 +113,7 @@ Every build job keeps its package manifest and a `.manifest.changes` changelog (
 - _shim_ (`SHIM_VERSION` in `lib/secureboot.sh`)
 - _nix-direnv_ in `.envrc`
 
-Renovate runs `ci/renovate-hashes.sh` for the download hashes. The runner must allow it in `allowedCommands`. Test a _shim_ bump with a signed ISO build before merging. It fails when `shimx64.efi` has no Microsoft UEFI CA signature (`ci/ms-uefi-2011.pem`, `ci/ms-uefi-2023.pem`).
+Renovate runs `ci/renovate-hashes.sh` for the download hashes and `ARCH_SNAPSHOT`. The runner must allow it in `allowedCommands`. Test a _shim_ bump with a signed ISO build before merging. It fails when `shimx64.efi` has no Microsoft UEFI CA signature (`ci/ms-uefi-2011.pem`, `ci/ms-uefi-2023.pem`).
 
 Nothing is merged automatically.
 

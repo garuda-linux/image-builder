@@ -71,7 +71,12 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": ["docker.io/library/archlinux", "archlinux"],
       "versioning": "regex:^base-(?<major>\\d{8})\\.(?<minor>\\d+)\\.(?<patch>\\d+)$",
-      "pinDigests": false
+      "pinDigests": false,
+      "postUpgradeTasks": {
+        "commands": ["bash ci/renovate-hashes.sh arch-snapshot"],
+        "fileFilters": ["ci/Containerfile"],
+        "executionMode": "branch"
+      }
     },
     {
       "description": "The OBS registry deletes the old manifest when it rebuilds a tag, so a pinned digest stops resolving",

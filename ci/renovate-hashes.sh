@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Renovate postUpgradeTasks: download the bumped file and write its hash.
-#   shim        SHIM_SHA512 in lib/secureboot.sh
-#   nix-direnv  the direnvrc hash in .envrc
+# Renovate postUpgradeTasks: write the values that depend on a bumped version.
+#   shim           SHIM_SHA512 in lib/secureboot.sh
+#   nix-direnv     the direnvrc hash in .envrc
+#   arch-snapshot  ARCH_SNAPSHOT in ci/Containerfile
 set -euo pipefail
 
 die() {
@@ -46,8 +47,18 @@ nix_direnv() {
   grep -qF "$hash" "$file" || die "direnvrc hash not rewritten in $file"
 }
 
+arch_snapshot() {
+  local file=ci/Containerfile snapshot
+  snapshot="$(sed -nE 's|^FROM .*archlinux:base-([0-9]{4})([0-9]{2})([0-9]{2})\..*|\1/\2/\3|p' "$file")"
+  [[ -n "$snapshot" ]] || die "archlinux base tag not found in $file"
+
+  sed -i "s|^ARG ARCH_SNAPSHOT=.*|ARG ARCH_SNAPSHOT=$snapshot|" "$file"
+  grep -qx "ARG ARCH_SNAPSHOT=$snapshot" "$file" || die "ARCH_SNAPSHOT not rewritten in $file"
+}
+
 case "${1:-}" in
   shim) shim ;;
   nix-direnv) nix_direnv ;;
-  *) die "usage: $0 shim|nix-direnv" ;;
+  arch-snapshot) arch_snapshot ;;
+  *) die "usage: $0 shim|nix-direnv|arch-snapshot" ;;
 esac
