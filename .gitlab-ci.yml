@@ -31,7 +31,7 @@ spec:
       type: boolean
       default: false
     only_uki:
-      description: Build the UKIs when the repositories have a new kernel or systemd, nothing else. For their own schedule
+      description: Build the UKIs when the repositories have a new kernel or systemd, nothing else. For the trigger of pkgbuilds
       type: boolean
       default: false
     mirror_kind:
@@ -166,7 +166,7 @@ staging-cleanup:
   allow_failure: true
   rules:
     - *protected_only
-    # Hourly, it would leave no time to retry a failed openQA job
+    # It would leave no time to retry a failed openQA job
     - if: $ONLY_UKI =~ /true/
       when: never
     - when: on_success
@@ -383,7 +383,6 @@ uki:
     action: access
   rules:
     - *protected_only
-    - *no_api
     - if: $ONLY_UKI =~ /true/
       interruptible: false
     - !reference [.output_rules, rules]

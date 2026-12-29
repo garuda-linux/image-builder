@@ -18,7 +18,7 @@
 3. Build the builder image: run a web pipeline on the default branch with `only_builder`.
 4. Add a weekly pipeline schedule on the default branch under _Build > Pipeline schedules_.
 5. With openQA: add a second weekly schedule with the input `only_openqa_image`, see [openQA](#openqa).
-6. Add an hourly schedule with the input `only_uki`. It builds and publishes the UKIs when a kernel or systemd version is not in the package registry yet (`ci/uki-outdated.sh`).
+6. Add [pkgbuilds](https://gitlab.com/garuda-linux/pkgbuilds) to the job token allowlist. Its update schedule triggers a pipeline with the input `only_uki` when a kernel or systemd version is not in the package registry yet (`ci/uki-outdated.sh`).
 7. Under _Settings > CI/CD > Variables_, set _Minimum role to use pipeline variables_ to _No one allowed_. Otherwise a pipeline variable can replace `BUILDER_IMAGE`.
 8. Under _Settings > Packages and registries > Container registry > Protected container repositories_, allow only maintainers to push and delete `builder` and `openqa*`.
 
@@ -135,7 +135,7 @@ Tests run on the build host. Results go to `https://openqa.garudalinux.org` (inf
 2. Links the ISO to `/var/lib/openqa/share/factory/iso/garuda-<edition>-<pipeline>.iso`. For `GARUDA_ISO_FILE=1` (`encrypted`) it writes `garuda-<edition>-<pipeline>-iso-file.img` with `scripts/iso-file-disk.sh` of the test repository.
 3. Joins the Tailnet with `tailscaled` in userspace networking as `openqa-ci-<job ID>`.
 4. Starts a worker with class `garuda-ci-<job ID>` and `TERMINATE_AFTER_JOBS_DONE`.
-5. Runs `openqa-cli schedule --monitor` for that class.
+5. Runs `openqa-cli schedule --monitor` for that class. Failed requests are retried for five minutes.
 
 - At most three openQA jobs run at the same time, across all pipelines: one `install`, one `encrypted` and one of the other scenarios (resource groups `openqa-install`, `openqa-encrypted` and `openqa`). Their VMs get at most 24 GB together, the rest is for the other builds of the host.
 - Artifacts: `openqa-worker.log` and `tailscaled.log`.
@@ -176,7 +176,7 @@ Without `/dev/dri/renderD*`, `ci/openqa-gate.sh` drops `QEMU_VIDEO_DEVICE` and t
 A build runs on:
 
 - a schedule or web pipeline: every output and edition, or the `editions` input, see [Inputs](#inputs)
-- a trigger API pipeline: the `editions` input only
+- a trigger API pipeline: the `editions` or `only_uki` input only
 - a protected tag `YYYYMMDD` (for example `20261201`): every edition ISO, see [ISO artifacts](#iso-artifacts)
 - a commit message tag (below): only the tagged outputs
 - a default-branch push without a tag: outputs whose files changed. ISOs compare with the published stamp, see [ISO stamps](#iso-stamps).
