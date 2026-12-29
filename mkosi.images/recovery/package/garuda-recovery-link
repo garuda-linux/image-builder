@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 # garuda-recovery-link link|unlink: the entries of the recovery UKI in systemd-boot and in the firmware.
-# Its own entry token keeps bootctl away from the entries of the system's UKIs. The package version is
-# in the entry, because bootctl link does not replace a file of the same name.
+# Its own entry token keeps bootctl away from the entries of the system's UKIs. bootctl link adds a
+# new entry on every run, also for the same version.
 set -euo pipefail
 
 readonly DIR=/usr/lib/garuda-recovery
 readonly TOKEN=literal:garuda-recovery
 readonly LABEL="Garuda Linux recovery"
-# shim and MokManager, next to each other as shim expects
-readonly SHIM_DIR=EFI/garuda-recovery
+# Where bootctl link puts the UKI. shim looks for it and for MokManager in its own directory.
+readonly ESP_DIR=garuda-recovery
 
 # GRUB systems: nothing to do
 bootctl is-installed --quiet 2>/dev/null || exit 0
 
+# Not from bootctl list, which keeps deleted entries that systemd-boot reported at boot
 entries() {
-  bootctl list --json=short 2>/dev/null | grep -o '"id":"garuda-recovery-[^"]*"' | cut -d'"' -f4 || true
+  find "$(bootctl --print-esp-path)/loader/entries" -name 'garuda-recovery-*.conf' -printf '%f\n'
 }
 
 unlink_entries() {
@@ -36,18 +37,9 @@ remove_firmware_entries() {
   done
 }
 
-# Relative to the ESP. The path field of bootctl list is the entry file for Type #1, the UKI for Type #2.
+# Relative to the ESP
 entry_uki() {
-  local id="$1" path esp
-  path="$(bootctl list --json=pretty 2>/dev/null | grep -A20 "\"id\" : \"$id\"" | sed -n 's/^ *"path" : "\(.*\)",*$/\1/p' | head -n1)"
-  [[ -f "$path" ]] || return 1
-
-  if [[ "$path" == *.efi ]]; then
-    esp="$(bootctl --print-esp-path)"
-    echo "${path#"$esp"}"
-  else
-    sed -n 's/^\(uki\|efi\)[[:space:]]\+//p' "$path" | head -n1
-  fi
+  sed -n 's/^uki[[:space:]]\+//p' "$(bootctl --print-esp-path)/loader/entries/$1"
 }
 
 # Outside BootOrder, for when systemd-boot does not start. shim takes the UKI as its second stage.
@@ -62,17 +54,14 @@ add_firmware_entry() {
   disk="$(lsblk -dno PKNAME "$source")"
   part="$(cat "/sys/class/block/$dev/partition")"
 
-  uki="\\${uki#/}"
-  uki="${uki//\//\\}"
-
   if [[ -f "$DIR/shimx64.efi" ]]; then
-    install -Dm644 "$DIR/shimx64.efi" "$esp/$SHIM_DIR/shimx64.efi"
-    install -Dm644 "$DIR/mmx64.efi" "$esp/$SHIM_DIR/mmx64.efi"
-    loader="\\${SHIM_DIR//\//\\}\\shimx64.efi"
-    args=(--unicode "$uki")
+    install -m644 "$DIR/shimx64.efi" "$DIR/mmx64.efi" "$esp/$ESP_DIR/"
+    loader="\\$ESP_DIR\\shimx64.efi"
+    # shim ignores the name without a terminator, which efibootmgr does not write
+    args=(--unicode "\\${uki##*/} ")
   else
-    rm -rf -- "${esp:?}/$SHIM_DIR"
-    loader="$uki"
+    rm -f -- "$esp/$ESP_DIR/"{shimx64,mmx64}.efi
+    loader="${uki//\//\\}"
   fi
 
   remove_firmware_entries
@@ -86,7 +75,7 @@ link() {
   uki="$(echo "$DIR"/garuda-recovery-*.efi)"
   version="${uki##*/garuda-recovery-}"
   version="${version%.efi}"
-  mapfile -t old < <(entries | grep -vF -- "$version")
+  mapfile -t old < <(entries)
 
   # Without the cert, an unsigned local build
   if [[ -f "$DIR/garuda-secureboot.crt" ]] && command -v sbverify >/dev/null; then
@@ -101,15 +90,12 @@ link() {
   # The old entries go only after the new one is in place
   unlink_entries "${old[@]}"
 
-  for id in $(entries); do
-    [[ "$id" == *"$version"* ]] || continue
-    if uki="$(entry_uki "$id")" && [[ -n "$uki" ]]; then
-      add_firmware_entry "$uki"
-    else
-      echo "garuda-recovery: no UKI path in the entry $id, no firmware entry" >&2
-    fi
-    break
-  done
+  id="$(entries)"
+  if uki="$(entry_uki "$id")" && [[ -n "$uki" ]]; then
+    add_firmware_entry "$uki"
+  else
+    echo "garuda-recovery: no UKI path in the entry $id, no firmware entry" >&2
+  fi
 }
 
 unlink() {
@@ -117,7 +103,7 @@ unlink() {
   mapfile -t ids < <(entries)
   unlink_entries "${ids[@]}"
   remove_firmware_entries
-  esp="$(bootctl --print-esp-path 2>/dev/null)" && rm -rf -- "${esp:?}/$SHIM_DIR"
+  esp="$(bootctl --print-esp-path 2>/dev/null)" && rm -rf -- "${esp:?}/$ESP_DIR"
 }
 
 case "${1:-}" in

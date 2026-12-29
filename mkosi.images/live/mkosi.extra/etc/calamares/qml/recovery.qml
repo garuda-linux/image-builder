@@ -35,7 +35,7 @@ Item {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("If the installed system no longer starts, choose \"Garuda Linux recovery\" in the boot menu. It can boot or roll back to a btrfs snapshot, unlock the disk and open a shell in the installed system. It takes about 70 MB on the EFI system partition and updates with the system. To remove it later, uninstall the package garuda-recovery.")
+            text: qsTr("If the installed system no longer starts, choose \"Garuda Linux recovery\" in the boot menu. It can boot or roll back to a btrfs snapshot, unlock the disk and open a shell in the installed system. It takes about 100 MB on the EFI system partition and updates with the system. To remove it later, uninstall the package garuda-recovery.")
         }
 
         CheckBox {

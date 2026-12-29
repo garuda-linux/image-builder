@@ -1,6 +1,6 @@
 # Recovery
 
-The recovery is a small system for repairing an install that does not boot. It is a single signed UKI of about 70 MB on the ESP, which runs entirely from its initrd. The installer adds it by default. The design follows [cachyos-recovery](https://github.com/CachyOS/cachyos-recovery). The menu is [garuda-recovery-tui](https://gitlab.com/garuda-linux/applications/garuda-recovery-tui).
+The recovery is a small system for repairing an install that does not boot. It is a single signed UKI of about 100 MB on the ESP, which runs entirely from its initrd. The installer adds it by default. The design follows [cachyos-recovery](https://github.com/CachyOS/cachyos-recovery). The menu is [garuda-recovery-tui](https://gitlab.com/garuda-linux/applications/garuda-recovery-tui).
 
 ## What it covers
 
@@ -79,8 +79,8 @@ The snapshot entries of _snapper-sdboot_ stay valid, since `/.snapshots` keeps i
 The `garuda-recovery` package installs the UKI to `/usr/lib/garuda-recovery/`, with _shim_, _MokManager_ and the enrollment certificate in a signed build. Its pacman hooks run `garuda-recovery-link`:
 
 - It adds the boot menu entry with `bootctl link`. The entry token `garuda-recovery` keeps it apart from the entries of the system's own UKIs.
-- It adds the firmware entry "Garuda Linux recovery" with `efibootmgr --create-only`, outside `BootOrder`. In a signed build this entry starts `EFI/garuda-recovery/shimx64.efi` with the linked UKI as the second stage, so it boots with Secure Boot on once the Garuda CA is in the MOK list. An unsigned build starts the UKI itself. If the firmware entry cannot be added, the boot menu entry still works.
-- Removing the package removes both entries and the shim directory. Systems without _systemd-boot_ are left alone.
+- It adds the firmware entry "Garuda Linux recovery" with `efibootmgr --create-only`, outside `BootOrder`. In a signed build this entry starts `garuda-recovery/shimx64.efi` next to the linked UKI, with the UKI as the second stage, so it boots with Secure Boot on once the Garuda CA is in the MOK list. An unsigned build starts the UKI itself. If the firmware entry cannot be added, the boot menu entry still works.
+- Removing the package removes both entries and the `garuda-recovery` directory on the ESP. Systems without _systemd-boot_ are left alone.
 
 | Package                          | Source of the UKI                          | Used by                      |
 | -------------------------------- | ------------------------------------------ | ---------------------------- |
