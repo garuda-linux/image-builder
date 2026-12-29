@@ -6,3 +6,9 @@ find /var/log -type f -delete
 rm -rf /var/lib/garuda/tmp
 rm -f /var/lib/garuda/partial_upgrade /var/lib/pacman/sync/*
 find /etc -xdev \( -name '*.pacnew' -o -name '*.pacsave' -o -name '*.pacorig' \) -delete
+
+# Force a full font cache rebuild: without it, fonts added by a later layer can stay
+# invisible to fontconfig (seen on Dr460nized: Fira installed, but Terminus was used)
+if command -v fc-cache >/dev/null; then
+  fc-cache -f
+fi
