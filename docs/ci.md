@@ -42,23 +42,23 @@ After a pipeline change that needs a build, use `[build all]`.
 
 ### Jobs
 
-| Stage   | Job                 | Purpose                                                                                                           |
-| ------- | ------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| builder | `builder`           | builds `builder:latest`                                                                                           |
-| builder | `openqa-image`      | builds `openqa:latest` and `openqa-worker:latest`, see [openQA](#openqa)                                          |
-| builder | `staging-cleanup`   | deletes stale ISO staging directories, see [openQA](#openqa)                                                      |
-| lint    | `lint`              | runs `scripts/lint.sh`                                                                                            |
-| lint    | `iso:generate`      | writes the ISO child pipeline                                                                                     |
-| lint    | `flake-check`       | runs `nix flake check` (pre-commit hooks of `flake.nix`)                                                          |
-| build   | `distrobox`         | builds and boot-checks the distrobox image                                                                        |
-| build   | `lima`              | builds and boot-checks the Lima image                                                                             |
-| build   | `uki`               | builds the generic and EAC UKIs and systemd-boot, signed with `SB_KEY`, `SB_CERT`, `SB_CA_CERT`                   |
-| build   | `recovery`          | builds the recovery UKI, signed with the same variables                                                           |
-| build   | `iso`               | runs the child pipeline: `iso:<edition>`, `openqa:<edition>:<scenario>`, `publish:<edition>`, `cleanup:<edition>` |
-| publish | `publish:distrobox` | pushes, signs and attests `garuda-distrobox:latest` and `:<version>`                                              |
-| publish | `publish:lima`      | signs and uploads the `garuda-lima` package                                                                       |
-| publish | `publish:uki`       | signs and uploads the `garuda-uki` and `systemd-boot-signed` packages                                             |
-| publish | `publish:recovery`  | signs and uploads the `garuda-recovery` package                                                                   |
+| Stage   | Job                 | Purpose                                                                                                                     |
+| ------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| builder | `builder`           | builds `builder:latest`                                                                                                     |
+| builder | `openqa-image`      | builds `openqa:latest` and `openqa-worker:latest`, see [openQA](#openqa)                                                    |
+| builder | `staging-cleanup`   | deletes stale ISO staging directories, see [openQA](#openqa)                                                                |
+| lint    | `lint`              | runs `scripts/lint.sh`                                                                                                      |
+| lint    | `iso:generate`      | writes the ISO child pipeline                                                                                               |
+| lint    | `flake-check`       | runs `nix flake check` (pre-commit hooks of `flake.nix`)                                                                    |
+| build   | `distrobox`         | builds and boot-checks the distrobox image                                                                                  |
+| build   | `lima`              | builds and boot-checks the Lima image                                                                                       |
+| build   | `uki`               | builds the generic and EAC UKIs and systemd-boot, signed with `SB_KEY`, `SB_CERT`, `SB_CA_CERT`                             |
+| build   | `recovery`          | builds the recovery UKI, signed with the same variables                                                                     |
+| build   | `iso`               | runs the child pipeline: `iso:<edition>`, `openqa:<edition>:<scenario>`, `publish:<edition>`, `cleanup:<edition>`, `notify` |
+| publish | `publish:distrobox` | pushes, signs and attests `garuda-distrobox:latest` and `:<version>`                                                        |
+| publish | `publish:lima`      | signs and uploads the `garuda-lima` package                                                                                 |
+| publish | `publish:uki`       | signs and uploads the `garuda-uki` and `systemd-boot-signed` packages                                                       |
+| publish | `publish:recovery`  | signs and uploads the `garuda-recovery` package                                                                             |
 
 ```mermaid
 flowchart LR
@@ -328,6 +328,19 @@ Test with a default-branch web pipeline with `editions` and:
 | `mirror_kind`    | `latest`               | `release`       |
 | `mirror_root`    | `image-builder-test`   | `image-builder` |
 | `mirror_dry_run` | `true` for a first run | `false`         |
+
+### Telegram
+
+`notify` runs once per ISO child pipeline, after every `publish:<edition>`. `ci/notify-telegram.sh` sends one message to the Telegram group with the links of the published ISOs, `latest` and `release`. Failed editions are not in the message. Without a published ISO, it sends nothing.
+
+It is `allow_failure`. After a retry of `publish:<edition>`, retry `notify` too. The new message lists every published ISO of the pipeline.
+
+CI/CD variables, masked and protected, from `terraform/stacks/gitlab/data/automation.nix` of infra-nix. Without them, there is no `notify` job:
+
+| Variable             | Content                                 |
+| -------------------- | --------------------------------------- |
+| `TELEGRAM_BOT_TOKEN` | the token of a bot that is in the group |
+| `TELEGRAM_CHAT_ID`   | the ID of the group                     |
 
 ### Torrent
 
