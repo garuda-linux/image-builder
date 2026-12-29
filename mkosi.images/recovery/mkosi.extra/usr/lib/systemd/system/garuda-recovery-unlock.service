@@ -1,0 +1,11 @@
+[Unit]
+Description=Unlock the disks of the installed system
+DefaultDependencies=no
+Wants=systemd-udev-trigger.service systemd-ask-password-console.path
+After=systemd-udev-trigger.service systemd-ask-password-console.path
+Before=garuda-recovery.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/garuda-recovery/unlock

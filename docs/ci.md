@@ -30,9 +30,10 @@ Protect the default branch under _Settings > Repository > Protected branches_ fo
 
 ### Shared paths
 
-Add a new build input to both lists:
+Add a new build input to these lists:
 
 - distrobox, Lima, UKI: the `.paths` anchors in `.gitlab-ci.yml` plus each job's `changes:` rule
+- recovery: only the `changes:` rule of the job
 - ISOs: `STAMP_PATHS` in `ci/iso_pipeline.py`, see [ISO stamps](#iso-stamps)
 
 After a pipeline change that needs a build, use `[build all]`.
@@ -52,10 +53,12 @@ After a pipeline change that needs a build, use `[build all]`.
 | build   | `distrobox`         | builds and boot-checks the distrobox image                                                                        |
 | build   | `lima`              | builds and boot-checks the Lima image                                                                             |
 | build   | `uki`               | builds the generic and EAC UKIs and systemd-boot, signed with `SB_KEY`, `SB_CERT`, `SB_CA_CERT`                   |
+| build   | `recovery`          | builds the recovery UKI, signed with the same variables                                                           |
 | build   | `iso`               | runs the child pipeline: `iso:<edition>`, `openqa:<edition>:<scenario>`, `publish:<edition>`, `cleanup:<edition>` |
 | publish | `publish:distrobox` | pushes, signs and attests `garuda-distrobox:latest` and `:<version>`                                              |
 | publish | `publish:lima`      | signs and uploads the `garuda-lima` package                                                                       |
 | publish | `publish:uki`       | signs and uploads the `garuda-uki` and `systemd-boot-signed` packages                                             |
+| publish | `publish:recovery`  | signs and uploads the `garuda-recovery` package                                                                   |
 
 ```mermaid
 flowchart LR
@@ -73,6 +76,7 @@ flowchart LR
     distrobox[distrobox] --> dcheck[boot-check] --> publish[publish:distrobox: push, sign, attest]
     lima[lima] --> lcheck[boot-check] --> upload[publish:lima: package upload]
     uki[uki] --> usign[sign with SB_KEY] --> uupload[publish:uki: package upload]
+    recovery[recovery] --> rsign[sign with SB_KEY] --> rupload[publish:recovery: package upload]
     trigger[iso] --> child
 
     subgraph child [child pipeline]
@@ -81,13 +85,13 @@ flowchart LR
     end
   end
 
-  lint & flake --> distrobox & lima & uki & trigger
+  lint & flake --> distrobox & lima & uki & recovery & trigger
   generate -- iso-pipeline.yml --> trigger
 ```
 
 - `builder` runs on a default-branch push changing `ci/Containerfile` and with `only_builder`.
 - Protected branches other than the default branch stop after the boot check, without publishing.
-- `distrobox`, `lima` and `uki` stage their output in `/cache/publish/<output>/<pipeline>/`. `publish:<output>` signs, uploads and removes it.
+- `distrobox`, `lima`, `uki` and `recovery` stage their output in `/cache/publish/<output>/<pipeline>/`. `publish:<output>` signs, uploads and removes it.
 - All build jobs, ISO jobs included, share the resource group `build-host`.
 - Timeouts: 1 hour per build job, 3 hours for an ISO job with `ISO_COMPRESSION=max`.
 - ISOs build with `ISO_COMPRESSION=balanced` (see [Building#Compression](building.md#compression)). For a release, set the `iso_compression` input to `max`.

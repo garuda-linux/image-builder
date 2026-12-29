@@ -13,7 +13,7 @@ shell_variant = bash
 switch_case_indent = true
 
 # Bash scripts without .sh in the image trees
-[mkosi.images/*/mkosi.extra/{usr/lib/garuda/*,etc/kernel/install.d/*.install,usr/bin/snapper-sdboot,usr/lib/snapper/plugins/*}]
+[{mkosi.images/*/mkosi.extra/{usr/lib/garuda/*,etc/kernel/install.d/*.install,usr/bin/snapper-sdboot,usr/lib/snapper/plugins/*},mkosi.images/recovery/mkosi.extra/usr/lib/garuda-recovery/*,mkosi.images/recovery/package/garuda-recovery-link}]
 shell_variant = bash
 switch_case_indent = true
 

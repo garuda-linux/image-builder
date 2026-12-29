@@ -17,6 +17,7 @@ STAMP_PATHS = [
     "mkosi.sandbox",
     "mkosi.shared",
     "mkosi.profiles/iso",
+    "mkosi.profiles/recovery",
     "mkosi.images",
     "build.sh",
     "lib/timings.sh",
@@ -24,6 +25,8 @@ STAMP_PATHS = [
     "lib/layers.sh",
     "lib/secureboot.sh",
     "lib/iso.sh",
+    "lib/recovery.sh",
+    "lib/uki.sh",
     "scripts/sbom.py",
     "ci/Containerfile",
 ]

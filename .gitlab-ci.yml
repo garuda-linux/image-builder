@@ -457,6 +457,55 @@ uki:
       dotenv: build.env
     expire_in: 1 month
 
+# The recovery UKI for the garuda-recovery package of pkgbuilds, see docs/recovery.md.
+# The ISO jobs build their own copy for the installer.
+recovery:
+  extends: .build
+  environment:
+    name: signing
+    action: access
+  rules:
+    - !reference [.output_rules, rules]
+    - if: $CI_COMMIT_MESSAGE =~ /\[build (all|recovery)\]/
+      interruptible: false
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        [
+          mkosi.images/recovery/**/*,
+          mkosi.profiles/recovery/**/*,
+          lib/recovery.sh,
+          lib/uki.sh,
+        ]
+      interruptible: false
+  script:
+    - ./build.sh recovery
+    - |
+      printf '%s\n' "VERSION=$VERSION" >build.env
+
+      if [ "$CI_COMMIT_BRANCH" != "$CI_DEFAULT_BRANCH" ]; then
+        echo "Not the default branch: built, not published"
+        exit 0
+      fi
+
+      # after_script prunes the UKI from mkosi.output
+      stage="/cache/publish/recovery/$CI_PIPELINE_ID"
+      rm -rf "$stage"
+      mkdir -p "$stage"
+      file="garuda-recovery-$VERSION.efi"
+      cp --reflink=auto "mkosi.output/$file" "mkosi.output/$file.sha256" "$stage/"
+
+      # Their presence tells publish:recovery that the UKI is signed
+      if [ -n "${SB_KEY:-}" ]; then
+        cp mkosi.output/.recovery-shim/shimx64.efi mkosi.output/.recovery-shim/mmx64.efi "$stage/"
+        cp "${SB_CA_CERT:-$SB_CERT}" "$stage/garuda-secureboot.crt"
+      fi
+  artifacts:
+    paths:
+      - mkosi.output/garuda-recovery-*.efi.sha256
+    reports:
+      dotenv: build.env
+    expire_in: 1 month
+
 # The only jobs with the Sigstore token and the registry login, they run nothing of a build
 .publish:
   stage: publish
@@ -633,4 +682,54 @@ publish:uki:
     paths:
       - mkosi.output/garuda-*.efi.sha256.sigstore.json
       - mkosi.output/systemd-bootx64.efi.signed.sha256.sigstore.json
+    expire_in: 1 month
+
+# The source of the garuda-recovery package: the signed UKI with shim and
+# MokManager per version, never overwritten, so a pinned sha256 in its
+# PKGBUILD stays valid
+publish:recovery:
+  extends: .publish
+  needs: [recovery]
+  rules:
+    - *default_branch_only
+    - !reference [recovery, rules]
+  script:
+    - |
+      stage="/cache/publish/recovery/$CI_PIPELINE_ID"
+      file="garuda-recovery-$VERSION.efi"
+      packages="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/garuda-recovery"
+      upload() {
+        curl --fail --retry 5 --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file "$stage/$1" "$packages/$VERSION/$1"
+      }
+
+      if [ ! -f "$stage/garuda-secureboot.crt" ]; then
+        echo "Unsigned build: nothing published"
+        rm -rf "$stage"
+        exit 0
+      fi
+
+      status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+        --header "JOB-TOKEN: $CI_JOB_TOKEN" "$packages/$VERSION/$file")" || status=000
+      case "$status" in
+        2?? | 3??)
+          echo "$VERSION exists already and stays as it is"
+          ;;
+        404)
+          ci/cosign-blob.sh "$stage/$file.sha256"
+          for name in "$file" "$file.sha256" "$file.sha256.sigstore.json" shimx64.efi mmx64.efi garuda-secureboot.crt; do
+            upload "$name"
+          done
+          ;;
+        *)
+          echo "Cannot tell whether $VERSION exists (HTTP $status), nothing uploaded" >&2
+          exit 1
+          ;;
+      esac
+
+      mkdir -p mkosi.output
+      cp "$stage"/*.sigstore.json mkosi.output/ 2>/dev/null || true
+      rm -rf "$stage"
+  artifacts:
+    paths:
+      - mkosi.output/garuda-recovery-*.efi.sha256.sigstore.json
     expire_in: 1 month

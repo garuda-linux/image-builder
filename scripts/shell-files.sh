@@ -13,7 +13,9 @@ out="$(git ls-files '*.sh' '*.chroot' \
   'mkosi.images/live-initrd/mkosi.extra/usr/bin/*' \
   'mkosi.images/live-initrd/mkosi.extra/usr/lib/systemd/system-generators/*' \
   'mkosi.images/live/mkosi.extra/usr/bin/*' \
-  'mkosi.images/*/mkosi.extra/usr/lib/garuda/*')"
+  'mkosi.images/*/mkosi.extra/usr/lib/garuda/*' \
+  'mkosi.images/recovery/mkosi.extra/usr/lib/garuda-recovery/*' \
+  'mkosi.images/recovery/package/garuda-recovery-link')"
 
 if [[ "${1:-}" == --exec ]]; then
   shift

@@ -102,9 +102,9 @@ _garuda_build_items() {
 
 _garuda_build() {
   local cur="${COMP_WORDS[COMP_CWORD]}" prev="${COMP_WORDS[COMP_CWORD - 1]}" root i output="" pos=0
-  local outputs="distrobox oci lima iso vm nspawn uki clean"
+  local outputs="distrobox oci lima iso vm nspawn uki recovery clean"
   local options="--refresh-keys --fresh --rebuild-layer --explain --container --rebuild-builder --help"
-  local layers="base root desktop live drivers live-initrd"
+  local layers="base recovery root desktop live drivers live-initrd"
   local levels="old layers caches all"
 
   root="$(git rev-parse --show-toplevel 2>/dev/null)" || return 0

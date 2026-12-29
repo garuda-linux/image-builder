@@ -9,7 +9,7 @@ readonly STAMPS="$OUTPUT_DIR/.stamps"
 readonly CHECK_DIR="$STAMPS/.check"
 
 # Quoted keys: shfmt would turn an unquoted live-initrd into arithmetic
-declare -rA LAYER_BELOW=(["base"]="" ["root"]=base ["desktop"]=root ["live"]=desktop ["drivers"]=root ["live-initrd"]=root)
+declare -rA LAYER_BELOW=(["base"]="" ["recovery"]="" ["root"]=base ["desktop"]=root ["live"]=desktop ["drivers"]=root ["live-initrd"]=root)
 
 declare -A NEW_STAMP=() REBUILT=()
 
@@ -424,6 +424,11 @@ prepare_layers() {
       parts+=("kernel ${kernel[*]}")
     fi
 
+    # The garuda-recovery package of the recovery layer, an ExtraTrees= source of mkosi.images/live
+    if [[ "$layer" == live && -n "${NEW_STAMP[recovery]:-}" ]]; then
+      parts+=("recovery ${NEW_STAMP[recovery]}")
+    fi
+
     # Only when there are any, so the stamps without local packages stay as they were
     LOCAL_HASH[$layer]="$(local_packages_hash "$layer")"
     if [[ -n "${LOCAL_HASH[$layer]}" ]]; then
@@ -440,6 +445,8 @@ prepare_layers() {
       reason="no output yet"
     elif [[ -n "$below" && -n "${REBUILT[$below]:-}" ]]; then
       reason="the $below layer is rebuilt"
+    elif [[ "$layer" == live && -n "${REBUILT[recovery]:-}" ]]; then
+      reason="the recovery layer is rebuilt"
     elif [[ "$(cat "$STAMPS/$layer" 2>/dev/null)" != "$stamp" ]]; then
       reason="its inputs changed"
     else

@@ -10,6 +10,7 @@ Commands assume the development shell, see [Building#Installation](building.md#i
 | [Testing](testing.md)                 | checks before publishing                  |
 | [Editions](editions.md)               | change or add an edition                  |
 | [Installer](installer.md)             | Calamares configuration                   |
+| [Recovery](recovery.md)               | recovery UKI of installs                  |
 | [Continuous integration](ci.md)       | pipelines, publishing, signing            |
 | [Troubleshooting](troubleshooting.md) | known build and boot problems             |
 

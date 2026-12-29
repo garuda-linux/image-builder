@@ -1,0 +1,10 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = garuda-recovery
+
+[Action]
+Description = Adding the recovery to the boot menu...
+When = PostTransaction
+Exec = /usr/lib/garuda/garuda-recovery-link link

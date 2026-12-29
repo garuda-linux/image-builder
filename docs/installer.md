@@ -44,8 +44,9 @@ Offline only:
 4. _services-systemd_ only sets the graphical target. Other services come from the presets.
 5. _postcfg_ creates the pacman keyring and rebuilds the initramfs. It removes the other vendor's microcode package, or runs `dracut-rebuild` when the vendor is unknown.
 6. _bootloader_ installs _systemd-boot_ on the ESP at `/efi` (2 GiB automatic, at least 1 GiB for an existing ESP). It writes `/etc/kernel/cmdline` and runs `kernel-install add` per kernel, see [Architecture#systemd-boot](architecture.md#systemd-boot). No GRUB.
-7. _shellprocess@snapshot_ creates `/.snapshots` and the permanent snapshot "Fresh install" (userdata `sdboot=pin`), then runs `snapper-sdboot sync`. Failures do not stop the install.
-8. _preservefiles_ copies the log to `/var/log/Calamares-install.log`.
+7. _contextualprocess@recovery_ installs the `garuda-recovery` package of the ISO, unless the box on the recovery page was unchecked. Failures do not stop the install. See [Recovery](recovery.md).
+8. _shellprocess@snapshot_ creates `/.snapshots` and the permanent snapshot "Fresh install" (userdata `sdboot=pin`), then runs `snapper-sdboot sync`. Failures do not stop the install.
+9. _preservefiles_ copies the log to `/var/log/Calamares-install.log`.
 
 No separate _dracut_ module runs.
 

@@ -1,0 +1,8 @@
+[Unit]
+Description=Garuda Linux recovery
+Documentation=https://gitlab.com/garuda-linux/tools/image-builder/-/blob/main/docs/recovery.md
+DefaultDependencies=no
+Wants=basic.target
+After=basic.target
+Requires=garuda-recovery.service
+AllowIsolate=yes

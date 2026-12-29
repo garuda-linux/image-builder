@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# garuda-recovery-link link|unlink: the entries of the recovery UKI in systemd-boot and in the firmware.
+# Its own entry token keeps bootctl away from the entries of the system's UKIs. The package version is
+# in the entry, because bootctl link does not replace a file of the same name.
+set -euo pipefail
+
+readonly DIR=/usr/lib/garuda-recovery
+readonly TOKEN=literal:garuda-recovery
+readonly LABEL="Garuda Linux recovery"
+# shim and MokManager, next to each other as shim expects
+readonly SHIM_DIR=EFI/garuda-recovery
+
+# GRUB systems: nothing to do
+bootctl is-installed --quiet 2>/dev/null || exit 0
+
+entries() {
+  bootctl list --json=short 2>/dev/null | grep -o '"id":"garuda-recovery-[^"]*"' | cut -d'"' -f4 || true
+}
+
+unlink_entries() {
+  local id
+  for id in "$@"; do
+    bootctl unlink "$id" >/dev/null
+  done
+  bootctl --entry-token="$TOKEN" cleanup >/dev/null
+}
+
+firmware_entries() {
+  efibootmgr 2>/dev/null | sed -n "s/^Boot\([0-9A-Fa-f]\{4\}\)\*\{0,1\} $LABEL\b.*/\1/p" || true
+}
+
+remove_firmware_entries() {
+  local num
+  for num in $(firmware_entries); do
+    efibootmgr --quiet --bootnum "$num" --delete-bootnum || echo "garuda-recovery: could not remove firmware entry Boot$num" >&2
+  done
+}
+
+# Relative to the ESP. The path field of bootctl list is the entry file for Type #1, the UKI for Type #2.
+entry_uki() {
+  local id="$1" path esp
+  path="$(bootctl list --json=pretty 2>/dev/null | grep -A20 "\"id\" : \"$id\"" | sed -n 's/^ *"path" : "\(.*\)",*$/\1/p' | head -n1)"
+  [[ -f "$path" ]] || return 1
+
+  if [[ "$path" == *.efi ]]; then
+    esp="$(bootctl --print-esp-path)"
+    echo "${path#"$esp"}"
+  else
+    sed -n 's/^\(uki\|efi\)[[:space:]]\+//p' "$path" | head -n1
+  fi
+}
+
+# Outside BootOrder, for when systemd-boot does not start. shim takes the UKI as its second stage.
+add_firmware_entry() {
+  local uki="$1" esp source dev disk part loader args=()
+  [[ -d /sys/firmware/efi/efivars ]] || return 0
+  command -v efibootmgr >/dev/null || return 0
+
+  esp="$(bootctl --print-esp-path)"
+  source="$(findmnt -vno SOURCE "$esp")"
+  dev="${source#/dev/}"
+  disk="$(lsblk -dno PKNAME "$source")"
+  part="$(cat "/sys/class/block/$dev/partition")"
+
+  uki="\\${uki#/}"
+  uki="${uki//\//\\}"
+
+  if [[ -f "$DIR/shimx64.efi" ]]; then
+    install -Dm644 "$DIR/shimx64.efi" "$esp/$SHIM_DIR/shimx64.efi"
+    install -Dm644 "$DIR/mmx64.efi" "$esp/$SHIM_DIR/mmx64.efi"
+    loader="\\${SHIM_DIR//\//\\}\\shimx64.efi"
+    args=(--unicode "$uki")
+  else
+    rm -rf -- "${esp:?}/$SHIM_DIR"
+    loader="$uki"
+  fi
+
+  remove_firmware_entries
+  efibootmgr --quiet --create-only --disk "/dev/$disk" --part "$part" \
+    --loader "$loader" --label "$LABEL" "${args[@]}" ||
+    echo "garuda-recovery: could not add the firmware entry, the boot menu entry stays" >&2
+}
+
+link() {
+  local old=() uki version id
+  uki="$(echo "$DIR"/garuda-recovery-*.efi)"
+  version="${uki##*/garuda-recovery-}"
+  version="${version%.efi}"
+  mapfile -t old < <(entries | grep -vF -- "$version")
+
+  # Without the cert, an unsigned local build
+  if [[ -f "$DIR/garuda-secureboot.crt" ]] && command -v sbverify >/dev/null; then
+    sbverify --cert "$DIR/garuda-secureboot.crt" "$uki" >/dev/null 2>&1 || {
+      echo "garuda-recovery: $uki has no valid Garuda signature, the boot menu stays as it is" >&2
+      exit 1
+    }
+  fi
+
+  bootctl --entry-token="$TOKEN" --entry-version="$version" link "$uki" >/dev/null
+
+  # The old entries go only after the new one is in place
+  unlink_entries "${old[@]}"
+
+  for id in $(entries); do
+    [[ "$id" == *"$version"* ]] || continue
+    if uki="$(entry_uki "$id")" && [[ -n "$uki" ]]; then
+      add_firmware_entry "$uki"
+    else
+      echo "garuda-recovery: no UKI path in the entry $id, no firmware entry" >&2
+    fi
+    break
+  done
+}
+
+unlink() {
+  local ids=() esp
+  mapfile -t ids < <(entries)
+  unlink_entries "${ids[@]}"
+  remove_firmware_entries
+  esp="$(bootctl --print-esp-path 2>/dev/null)" && rm -rf -- "${esp:?}/$SHIM_DIR"
+}
+
+case "${1:-}" in
+  link) link ;;
+  unlink) unlink ;;
+  *)
+    echo "usage: $0 link|unlink" >&2
+    exit 1
+    ;;
+esac

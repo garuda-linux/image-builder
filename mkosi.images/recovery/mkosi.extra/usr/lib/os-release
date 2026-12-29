@@ -1,0 +1,14 @@
+NAME="Garuda Linux"
+PRETTY_NAME="Garuda Linux recovery"
+ID=garuda
+ID_LIKE=arch
+VARIANT="Recovery"
+VARIANT_ID=recovery
+IMAGE_ID=garuda-recovery
+BUILD_ID=rolling
+ANSI_COLOR="38;2;23;147;209"
+HOME_URL="https://garudalinux.org/"
+DOCUMENTATION_URL="https://wiki.garudalinux.org/"
+SUPPORT_URL="https://forum.garudalinux.org/"
+BUG_REPORT_URL="https://gitlab.com/garuda-linux/tools/image-builder/-/issues"
+LOGO=garudalinux

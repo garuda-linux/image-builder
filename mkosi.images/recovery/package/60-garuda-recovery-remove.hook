@@ -1,0 +1,9 @@
+[Trigger]
+Type = Package
+Operation = Remove
+Target = garuda-recovery
+
+[Action]
+Description = Removing the recovery from the boot menu...
+When = PreTransaction
+Exec = /usr/lib/garuda/garuda-recovery-link unlink

@@ -1,0 +1,31 @@
+# Maintainer: dr460nf1r3 <dr460nf1r3 at garudalinux dot org>
+
+# For the ISO only, pkgbuilds has the repository package. lib/recovery.sh puts the UKI next to this file,
+# in a signed build also shim, MokManager and the cert.
+pkgname=garuda-recovery
+pkgver="${GARUDA_RECOVERY_VERSION:?set by lib/recovery.sh}"
+pkgrel=1
+pkgdesc='Garuda Linux recovery: a signed UKI in the boot menu to roll back to btrfs snapshots and repair the system'
+arch=(any)
+url='https://gitlab.com/garuda-linux/tools/image-builder'
+license=(GPL-3.0-or-later)
+depends=(bash efibootmgr 'systemd>=261')
+optdepends=('sbsigntools: check the Garuda signature of the UKI before it goes into the boot menu')
+options=(!strip !debug)
+source=("garuda-recovery-$pkgver.efi"
+  garuda-recovery-link
+  96-garuda-recovery.hook
+  60-garuda-recovery-remove.hook)
+[[ -f shimx64.efi ]] && source+=(shimx64.efi mmx64.efi garuda-secureboot.crt)
+sha256sums=("${source[@]/*/SKIP}")
+
+package() {
+  install -Dm644 "garuda-recovery-$pkgver.efi" "$pkgdir/usr/lib/garuda-recovery/garuda-recovery-$pkgver.efi"
+  local file
+  for file in shimx64.efi mmx64.efi garuda-secureboot.crt; do
+    [[ -f "$file" ]] && install -Dm644 "$file" "$pkgdir/usr/lib/garuda-recovery/$file"
+  done
+  install -Dm755 garuda-recovery-link "$pkgdir/usr/lib/garuda/garuda-recovery-link"
+  install -Dm644 96-garuda-recovery.hook "$pkgdir/usr/share/libalpm/hooks/96-garuda-recovery.hook"
+  install -Dm644 60-garuda-recovery-remove.hook "$pkgdir/usr/share/libalpm/hooks/60-garuda-recovery-remove.hook"
+}

@@ -91,6 +91,7 @@ $ build pkg build --src ../garuda-dr460nized garuda-dr460nized-git
 # ./build.sh vm mokka
 # ./build.sh nspawn mokka
 # ./build.sh uki
+# ./build.sh recovery
 ```
 
 `build` runs the same in the builder container:
@@ -183,6 +184,7 @@ In `mkosi.output/`:
 | `garuda-vm-<edition>-<version>.qcow2`                  | see [VM image](#vm-image)                     |
 | `garuda-nspawn-<edition>/`                             | see [nspawn image](#nspawn-image)             |
 | `garuda-<kernel>-<version>.efi`                        | see [Generic UKI](#generic-uki)               |
+| `garuda-recovery-<version>.efi`, `.recovery-package/`  | see [Recovery](#recovery)                     |
 | `garuda-<edition>.iso`, `garuda-lima.qcow2`            | links to the newest build                     |
 | `<output>.manifest`, `garuda-<edition>.iso.manifest`   | JSON package list                             |
 | `<output>.spdx.json`, `garuda-<edition>.iso.spdx.json` | SPDX 2.3 SBOM, see [SBOM](#sbom)              |
@@ -254,9 +256,19 @@ Usage:
 - The generic run also signs systemd-boot of the root into `systemd-bootx64.efi.signed`.
 - Installed systems get them from `garuda-uki`, `garuda-uki-eac` and `systemd-boot-garuda-signed` of [pkgbuilds](https://gitlab.com/garuda-linux/pkgbuilds).
 
+## Recovery
+
+`./build.sh recovery` builds the `recovery` layer and packs it (`lib/recovery.sh`):
+
+1. The tree becomes a _zstd_ cpio initrd, without the pacman database and the kernel.
+2. _ukify_ combines it with the _linux-lts_ kernel into `garuda-recovery-<version>.efi`. See [Signing](#signing).
+3. _makepkg_ wraps the UKI into `.recovery-package/garuda-recovery-<version>-1-any.pkg.tar.zst` with `mkosi.images/recovery/package/`. A signed build adds _shim_, _MokManager_ and the enrollment certificate.
+
+An ISO build runs these steps before the other layers are built, because the `live` layer takes the package through `ExtraTrees=`. This means that a rebuild of the `recovery` layer also rebuilds the `live` layer. If the `recovery` layer is reused, the ISO keeps the package of the earlier build. See [Recovery](recovery.md) for how it works on an installed system.
+
 ## Signing
 
-With `SB_KEY` and `SB_CERT` set, `build.sh` signs the ISO boot chain and the generic UKI.
+With `SB_KEY` and `SB_CERT` set, `build.sh` signs the ISO boot chain, the generic UKI and the recovery.
 
 | Variable     | Content                                                     |
 | ------------ | ----------------------------------------------------------- |

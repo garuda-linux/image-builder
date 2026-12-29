@@ -9,6 +9,7 @@
 #   ./build.sh vm <edition> [mkosi args]
 #   ./build.sh nspawn <edition> [mkosi args]
 #   ./build.sh uki [mkosi args]
+#   ./build.sh recovery [mkosi args]
 #   ./build.sh clean old|layers|caches|all [--yes]
 #     removes old images, then the layers, then the caches, then the downloads
 #     (each level includes the ones before it, shows sizes and asks first)
@@ -34,7 +35,7 @@
 #   ISO_COMPRESSION  fast (lz4, default), balanced (zstd level 3, CI default)
 #                    or max (zstd level 19, releases)
 #   SB_KEY, SB_CERT  Secure Boot key (PEM file or pkcs11: URI) and PEM cert,
-#                    signs the ISO boot chain and the generic UKI
+#                    signs the ISO boot chain, the generic UKI and the recovery
 #   SB_CA_CERT       PEM cert of the CA that issued SB_CERT, the cert that
 #                    machines enroll (optional, default SB_CERT)
 #   BUILDER_UPDATE   with --container, when ci/Containerfile changed since the
@@ -100,6 +101,8 @@ source lib/vm.sh
 source lib/iso.sh
 # shellcheck source=lib/uki.sh
 source lib/uki.sh
+# shellcheck source=lib/recovery.sh
+source lib/recovery.sh
 # shellcheck source=lib/oci.sh
 source lib/oci.sh
 # shellcheck source=lib/container.sh
@@ -163,7 +166,39 @@ post_main() {
     uki)
       timed "post: generic UKIs" post_uki
       ;;
+    recovery)
+      timed "post: recovery UKI and package" post_recovery
+      ;;
   esac
+}
+
+# The live layer takes the garuda-recovery package through ExtraTrees=, so the
+# recovery layer and its package come before the other layers of the ISO.
+# Leaves recovery out of REBUILT for the run_mkosi of the ISO.
+build_recovery_first() {
+  local iso_args=("${MKOSI_ARGS[@]}")
+
+  if [[ -n "${REBUILT[recovery]:-}" ]]; then
+    local rest=("${!REBUILT[@]}")
+    MKOSI_ARGS=(--profile recovery "$@")
+    REBUILT=([recovery]=1)
+    run_mkosi
+    echo "${NEW_STAMP[recovery]}" >"$STAMPS/recovery"
+    echo recovery >"$STAMPS/.rebuilt"
+    run_post recovery recovery
+
+    REBUILT=()
+    local layer
+    for layer in "${rest[@]}"; do
+      [[ "$layer" == recovery ]] || REBUILT[$layer]=1
+    done
+  elif ! compgen -G "$RECOVERY_PKG_DIR/*.pkg.tar.zst" >/dev/null; then
+    MKOSI_ARGS=(--profile recovery "$@")
+    echo >"$STAMPS/.rebuilt"
+    run_post recovery recovery
+  fi
+
+  MKOSI_ARGS=("${iso_args[@]}")
 }
 
 main() {
@@ -259,6 +294,14 @@ main() {
       write_stamps
       run_post uki uki
       ;;
+    recovery)
+      MKOSI_ARGS=(--profile recovery "$@")
+      timed "shim download" download_shim
+      prepare_layers "" recovery -- "$@"
+      run_mkosi
+      write_stamps
+      run_post recovery recovery
+      ;;
     iso | vm | nspawn)
       [[ $# -ge 1 ]] || die "$output needs an edition, for example: ./build.sh $output mokka"
       local edition="$1"
@@ -272,7 +315,8 @@ main() {
 
       if [[ "$output" == iso ]]; then
         timed "shim download" download_shim
-        prepare_layers "$edition" base root desktop live drivers live-initrd -- "${kernel_args[@]}" "$@"
+        prepare_layers "$edition" recovery base root desktop live drivers live-initrd -- "${kernel_args[@]}" "$@"
+        build_recovery_first "$@"
       else
         # The layers up to desktop, shared with the ISO build of the edition
         prepare_layers "$edition" base root desktop -- "${kernel_args[@]}" "$@"

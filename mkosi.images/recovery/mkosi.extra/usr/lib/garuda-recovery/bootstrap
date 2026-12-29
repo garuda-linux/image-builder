@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Starts the recovery menu on a kmscon console of tty1, see garuda-recovery.service
+set -euo pipefail
+
+mkdir -p /dev/pts /tmp
+mountpoint -q /dev/pts || mount -t devpts devpts /dev/pts -o mode=620,ptmxmode=666
+
+exec kmscon \
+  --no-libseat \
+  --no-hwaccel \
+  --no-reset-env \
+  --vt=1 \
+  --font-engine=pango \
+  --font-size=20 \
+  --term=xterm-256color \
+  --login \
+  --oneshot -- /usr/bin/garuda-recovery-tui start

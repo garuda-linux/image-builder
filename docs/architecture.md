@@ -13,6 +13,7 @@ flowchart LR
     desktop --> live
     root --> drivers
     root -. kernel modules .-> initrd[live-initrd]
+    recovery
   end
 
   subgraph outputs [Outputs]
@@ -21,6 +22,7 @@ flowchart LR
     vm[VM image]
     nspawn[nspawn root]
     uki[generic UKI]
+    rec[recovery UKI and package]
     iso[live ISO]
   end
 
@@ -29,6 +31,8 @@ flowchart LR
   desktop ==> vm
   desktop ==> nspawn
   root ==> uki
+  recovery ==> rec
+  recovery -. garuda-recovery package .-> live
   root & desktop & drivers & live ==> iso
   initrd ==> iso
 ```
@@ -52,14 +56,15 @@ sequenceDiagram
   T-->>B: ISO, disk image or UKI, SBOM
 ```
 
-| Layer         | Content                                                    | iso-profiles source                           |
-| ------------- | ---------------------------------------------------------- | --------------------------------------------- |
-| `base`        | Userland without kernel or boot loader                     | `shared/Packages-Root` (part)                 |
-| `root`        | Kernel, firmware, boot loaders, file system and disk tools | `shared/Packages-Root` (part)                 |
-| `desktop`     | Shared desktop packages and files, plus the edition        | `Packages-Desktop-Common`, `Packages-Desktop` |
-| `live`        | Live session and installer, plus the edition               | `Packages-Live`, `live-overlay-common`        |
-| `drivers`     | Offline driver repository in `/opt/ght/pkg`, on `root`     | `shared/Packages-Mhwd`                        |
-| `live-initrd` | Initrd of the live ISO, a systemd initrd made by mkosi     | the garuda-tools _miso_ dracut module         |
+| Layer         | Content                                                              | iso-profiles source                           |
+| ------------- | -------------------------------------------------------------------- | --------------------------------------------- |
+| `base`        | Userland without kernel or boot loader                               | `shared/Packages-Root` (part)                 |
+| `root`        | Kernel, firmware, boot loaders, file system and disk tools           | `shared/Packages-Root` (part)                 |
+| `desktop`     | Shared desktop packages and files, plus the edition                  | `Packages-Desktop-Common`, `Packages-Desktop` |
+| `live`        | Live session and installer, plus the edition                         | `Packages-Live`, `live-overlay-common`        |
+| `drivers`     | Offline driver repository in `/opt/ght/pkg`, on `root`               | `shared/Packages-Mhwd`                        |
+| `live-initrd` | Initrd of the live ISO, a systemd initrd made by mkosi               | the garuda-tools _miso_ dracut module         |
+| `recovery`    | Recovery of installs, on no other layer, see [Recovery](recovery.md) | none                                          |
 
 - `base` has `[garuda]`, `[multilib]` and `[chaotic-aur]` in `/etc/pacman.conf`. It applies a copy of the `pacman.yaml` rule of _garuda-common-settings_ and records it in `/etc/garuda/garuda-config-agent/configs.db`.
 - When that rule changes, update the copy in `mkosi.images/base/mkosi.extra/usr/share/image-builder/`.
@@ -69,21 +74,22 @@ A layer directory can hold:
 
 - `mkosi.conf`, `mkosi.conf.d/`: packages and settings. `50-extra.conf` holds the `>extra` packages.
 - `mkosi.extra/`: files and systemd presets.
-- `mkosi.postinst.chroot`: runs in the layer. `root`, `desktop` and `live` then run `mkosi.shared/cleanup.chroot`.
+- `mkosi.postinst.chroot`: runs in the layer. `root`, `desktop`, `live` and `recovery` then run `mkosi.shared/cleanup.chroot`.
 - `mkosi.profiles/<edition>/`: see [Editions](editions.md).
 
 ## Outputs
 
 An output is an mkosi profile in `mkosi.profiles/`:
 
-| Output      | Profile                     | Built from      | Result in `mkosi.output/`                    |
-| ----------- | --------------------------- | --------------- | -------------------------------------------- |
-| `distrobox` | `mkosi.profiles/distrobox/` | `base`          | `garuda-distrobox/`, an OCI image directory  |
-| `oci`       | `mkosi.profiles/oci/`       | `base`          | `garuda-oci/`, an OCI image directory        |
-| `lima`      | `mkosi.profiles/lima/`      | `root`          | `garuda-lima-<version>.qcow2`                |
-| `nspawn`    | `mkosi.profiles/nspawn/`    | `desktop`       | `garuda-nspawn-<edition>/`, a root directory |
-| `iso`       | `mkosi.profiles/iso/`       | all five layers | `garuda-<edition>-<kernel>-<version>.iso`    |
-| `uki`       | `mkosi.profiles/uki/`       | `root`          | `garuda-<kernel>-<version>.efi`              |
+| Output      | Profile                     | Built from                                  | Result in `mkosi.output/`                             |
+| ----------- | --------------------------- | ------------------------------------------- | ----------------------------------------------------- |
+| `distrobox` | `mkosi.profiles/distrobox/` | `base`                                      | `garuda-distrobox/`, an OCI image directory           |
+| `oci`       | `mkosi.profiles/oci/`       | `base`                                      | `garuda-oci/`, an OCI image directory                 |
+| `lima`      | `mkosi.profiles/lima/`      | `root`                                      | `garuda-lima-<version>.qcow2`                         |
+| `nspawn`    | `mkosi.profiles/nspawn/`    | `desktop`                                   | `garuda-nspawn-<edition>/`, a root directory          |
+| `iso`       | `mkosi.profiles/iso/`       | all layers but `recovery`, plus its package | `garuda-<edition>-<kernel>-<version>.iso`             |
+| `uki`       | `mkosi.profiles/uki/`       | `root`                                      | `garuda-<kernel>-<version>.efi`                       |
+| `recovery`  | `mkosi.profiles/recovery/`  | `recovery`                                  | `garuda-recovery-<version>.efi`, `.recovery-package/` |
 
 `build.sh` parses the command line and calls the parts in `lib/`:
 
@@ -96,6 +102,7 @@ An output is an mkosi profile in `mkosi.profiles/`:
 | `lib/vm.sh`         | VM image of an edition: user, locale, snapshots                |
 | `lib/secureboot.sh` | Secure Boot signing, shim download, cert for the root layer    |
 | `lib/uki.sh`        | UKIs of the root layer, generic and Easy Anti-Cheat            |
+| `lib/recovery.sh`   | recovery UKI and the `garuda-recovery` package                 |
 | `lib/iso.sh`        | live ISO: layer diffs, erofs, dm-verity, repart                |
 | `lib/container.sh`  | the builder container (`--container`)                          |
 | `lib/oci.sh`        | OCI images: `base` as the shared first layer, the rest second  |

@@ -1,0 +1,17 @@
+[Unit]
+Description=Garuda Linux recovery menu
+DefaultDependencies=no
+Wants=systemd-udevd.service systemd-udev-trigger.service garuda-recovery-unlock.service
+After=basic.target systemd-udev-trigger.service garuda-recovery-unlock.service
+OnFailure=emergency.target
+OnFailureJobMode=replace-irreversibly
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/garuda-recovery/bootstrap
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+Restart=no

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Opens every LUKS partition without a mapping as luks-<UUID>, as Calamares
+# names them. systemd-cryptsetup tries the TPM2 and FIDO2 tokens of the
+# header first, then asks for the passphrase through the password agents: the
+# console agent at boot, see garuda-recovery-unlock.service, or an agent on
+# the terminal when the menu runs it.
+set -uo pipefail
+
+# systemd-cryptsetup does not ask on the terminal itself, and the console
+# agent cannot reach the terminal of kmscon
+if [[ -t 0 ]]; then
+  systemd-tty-ask-password-agent --watch &
+  agent=$!
+  trap 'kill "$agent"' EXIT
+fi
+
+udevadm settle --timeout=30 || true
+
+while read -r device; do
+  uuid="$(blkid -o value -s UUID "$device")" || continue
+  name="luks-$uuid"
+  [[ -b "/dev/mapper/$name" ]] && continue
+
+  echo "Unlocking $device"
+  /usr/lib/systemd/systemd-cryptsetup attach "$name" "$device" - tries=3 ||
+    echo "$device stays locked" >&2
+done < <(blkid -o device -t TYPE=crypto_LUKS || true)

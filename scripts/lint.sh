@@ -24,7 +24,7 @@ mapfile -t scripts <<<"$scripts_out"
 # Scripts that mkosi or systemd run directly need the executable bit in git,
 # mkosi stops on a postinst script without it
 nonexec="$(git ls-files -s -- '*.chroot' 'mkosi.images/*/mkosi.extra/usr/bin/*' \
-  'mkosi.images/*/mkosi.extra/usr/lib/garuda/*' \
+  'mkosi.images/*/mkosi.extra/usr/lib/garuda/*' 'mkosi.images/*/mkosi.extra/usr/lib/garuda-recovery/*' \
   'mkosi.images/*/mkosi.extra/usr/lib/systemd/system-generators/*' | awk '$1 == "100644" { print $4 }')"
 if [[ -z "$nonexec" ]]; then ok "executable bits"; else
   fail "executable bits"
@@ -82,7 +82,7 @@ fi
 
 # Layers only match when build.sh marks them for a build, see lib/layers.sh
 all_layers=()
-for layer in BASE ROOT DESKTOP LIVE DRIVERS LIVE_INITRD; do
+for layer in BASE RECOVERY ROOT DESKTOP LIVE DRIVERS LIVE_INITRD; do
   all_layers+=(--environment="GARUDA_BUILD_$layer=1")
 done
 
@@ -99,7 +99,7 @@ if [[ "$input_options" == "$listed" ]]; then ok "editions input"; else
 fi
 
 mkdir -p mkosi.packages
-for profiles in distrobox oci lima uki "${editions[@]/#/iso,}" "${editions[@]/#/vm,}" "${editions[@]/#/nspawn,}"; do
+for profiles in distrobox oci lima uki recovery "${editions[@]/#/iso,}" "${editions[@]/#/vm,}" "${editions[@]/#/nspawn,}"; do
   if errors="$(mkosi --profile "$profiles" "${all_layers[@]}" summary 2>&1 >/dev/null)"; then
     ok "mkosi --profile $profiles"
   else
