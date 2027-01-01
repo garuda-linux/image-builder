@@ -68,7 +68,7 @@ done
 
 # shim is signed by Microsoft, not by the Garuda key
 MTOOLS_SKIP_CHECK=1 mcopy -n -i "$esp" ::EFI/BOOT/BOOTX64.EFI "$work/shim.efi"
-if sbverify --list "$work/shim.efi" 2>/dev/null | grep -q 'Microsoft'; then
+if grep -q 'Microsoft' < <(sbverify --list "$work/shim.efi" 2>/dev/null); then
   echo "    OK    EFI/BOOT/BOOTX64.EFI (shim, Microsoft signature)"
 else
   echo "    FAIL  EFI/BOOT/BOOTX64.EFI has no Microsoft signature"

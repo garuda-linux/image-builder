@@ -322,7 +322,7 @@ shut_down() {
 trap shut_down INT TERM
 
 log "Following the guest journal, Ctrl+C shuts $name down"
-until journalctl --directory="$journal" -n 1 -q 2>/dev/null | grep -q .; do
+until grep -q . < <(journalctl --directory="$journal" -n 1 -q 2>/dev/null); do
   running || break
   sleep 1
 done

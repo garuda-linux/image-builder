@@ -46,7 +46,7 @@ mapfile -t settings < <(scenario_vars "$scenario") || true
   echo "unknown scenario $scenario, see scenarios.sh of the test repository" >&2
   exit 1
 }
-has_setting() { printf '%s\n' "${settings[@]}" | grep -qx "$1"; }
+has_setting() { grep -qx "$1" < <(printf '%s\n' "${settings[@]}"); }
 
 if has_setting QEMU_VIDEO_DEVICE=virtio-vga-gl && ! compgen -G '/dev/dri/renderD*' >/dev/null; then
   echo "No GPU render node in the job container, $scenario runs without virgl" >&2
