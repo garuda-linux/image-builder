@@ -11,12 +11,12 @@
 #   mktorrent              the torrent of a release ISO (ci/publish-iso.sh)
 #   shellcheck, shfmt,     the lint job
 #   ruff, yamllint
-FROM docker.io/library/archlinux:base-20261101.0.620205
+FROM docker.io/library/archlinux:base-20261227.0.654923
 
 # The snapshot of the FROM tag, bumped with it and checked by scripts/lint.sh.
 # pacman installs from that snapshot, not from the live mirrors, so rebuilding
 # the image does not pick up packages newer than the base image.
-ARG ARCH_SNAPSHOT=2026/11/01
+ARG ARCH_SNAPSHOT=2026/12/27
 
 LABEL org.opencontainers.image.title="garuda image-builder" \
       org.opencontainers.image.source="https://gitlab.com/garuda-linux/tools/image-builder"

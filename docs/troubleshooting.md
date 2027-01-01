@@ -43,6 +43,11 @@ $ jq -r '.packages[] | select(.name == "calamares-garuda") | .version' mkosi.out
 - Cause: the _archlinux-keyring_ of the tools tree is too old.
 - Fix: bump `ToolsTreeSnapshot=` in `mkosi.conf`, see [Building#Tools tree](building.md#tools-tree).
 
+### The tools tree fails with "required key missing from keyring"
+
+- Cause: the _archlinux-keyring_ of the builder image is too old, or a packager key in it expired.
+- Fix: bump the base tag and `ARCH_SNAPSHOT` in `ci/Containerfile`. On an Arch-based host, update _archlinux-keyring_.
+
 ### A post-build step fails inside mkosi sandbox
 
 - Missing command: add the package to `ToolsTreePackages=` in `mkosi.conf`.

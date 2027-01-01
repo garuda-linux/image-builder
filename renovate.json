@@ -87,7 +87,13 @@
     {
       "description": "A new tools tree changes every build: the default branch pipeline after the merge builds the distrobox image",
       "matchDepNames": ["archlinux-archive"],
-      "commitMessageTopic": "mkosi tools tree snapshot",
+      "commitMessageTopic": "mkosi tools tree snapshot"
+    },
+    {
+      "description": "pacman of the builder image checks the packages of the tools tree: its archlinux-keyring must not be older than the snapshot. Each base tag date is a major update, which would get its own branch",
+      "matchDepNames": ["docker.io/library/archlinux", "archlinux-archive"],
+      "groupName": "arch linux snapshots",
+      "separateMajorMinor": false,
       "commitMessageSuffix": "[build distrobox]"
     },
     {
