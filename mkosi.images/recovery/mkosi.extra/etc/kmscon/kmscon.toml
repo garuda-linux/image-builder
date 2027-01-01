@@ -1,0 +1,31 @@
+[terminal]
+term = "xterm-256color"
+reset-env = false
+
+[mouse]
+enabled = false
+
+[font]
+size = 20
+
+# Catppuccin Mocha, the colors of Garuda Mokka.
+[palette]
+name = "custom"
+black = "#11111b"
+red = "#f38ba8"
+green = "#a6e3a1"
+yellow = "#f9e2af"
+blue = "#89b4fa"
+magenta = "#cba6f7"
+cyan = "#94e2d5"
+light-grey = "#bac2de"
+dark-grey = "#6c7086"
+light-red = "#f38ba8"
+light-green = "#a6e3a1"
+light-yellow = "#f9e2af"
+light-blue = "#89b4fa"
+light-magenta = "#cba6f7"
+light-cyan = "#89dceb"
+white = "#cdd6f4"
+foreground = "#cdd6f4"
+background = "#1e1e2e"

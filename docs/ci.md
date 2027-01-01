@@ -111,8 +111,8 @@ Every build job keeps its package manifest and a `.manifest.changes` changelog (
 
 [Renovate](https://docs.renovatebot.com/) reads `renovate.json` and opens merge requests for:
 
-- `ToolsTreeSnapshot=` in `mkosi.conf` (commit tagged `[build distrobox]`)
-- container images of `.gitlab-ci.yml`, `ci/iso_pipeline.py`, `ci/Containerfile` and `ci/openqa.Containerfile`. The Arch base tag and `ARCH_SNAPSHOT` must match (`scripts/lint.sh`).
+- `ToolsTreeSnapshot=` in `mkosi.conf` and the Arch base tag in `ci/Containerfile`, in one merge request (commit tagged `[build distrobox]`). The base tag and `ARCH_SNAPSHOT` must match (`scripts/lint.sh`).
+- container images of `.gitlab-ci.yml`, `ci/iso_pipeline.py` and `ci/openqa.Containerfile`
 - `flake.lock`
 - _shim_ (`SHIM_VERSION` in `lib/secureboot.sh`)
 - _nix-direnv_ in `.envrc`

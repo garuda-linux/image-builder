@@ -4,8 +4,12 @@
 
 # No gpt-auto: it would ask for the LUKS passphrase of an auto-discovered root
 # before the menu does. SYSTEMD_SULOGIN_FORCE: emergency.target without a root
-# password, for when the menu fails.
-readonly RECOVERY_CMDLINE="quiet rd.systemd.gpt_auto=0 SYSTEMD_SULOGIN_FORCE=1"
+# password, for when the menu fails. vt.default_*: the colors of the menu for
+# the passphrase prompt, which runs before kmscon.
+readonly RECOVERY_CMDLINE="quiet rd.systemd.gpt_auto=0 SYSTEMD_SULOGIN_FORCE=1 \
+vt.default_red=30,243,166,249,137,245,148,186,88,243,166,249,137,245,148,166 \
+vt.default_grn=30,139,227,226,180,194,226,194,91,139,227,226,180,194,226,173 \
+vt.default_blu=46,168,161,175,250,231,213,222,112,168,161,175,250,231,213,200"
 
 # Dot directories: CI removes the garuda-* outputs at the start of every job,
 # and the ISO jobs reuse the package of a reused recovery layer

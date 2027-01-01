@@ -19,16 +19,18 @@ If _systemd-boot_ does not start, select "Garuda Linux recovery" in the boot men
 The `recovery` layer (`mkosi.images/recovery/`) does not build on another layer. `MakeInitrd=yes` makes the tree an initrd:
 
 - _linux-lts_ has only the modules for disks, keyboards and the file systems of an install (`KernelModules=`). There is no firmware.
-- The main packages are _systemd_, _btrfs-progs_, _cryptsetup_, _kexec-tools_, _garuda-recovery-tui_ and _kmscon_. _tpm2-tss_ and _libfido2_ are for the tokens of LUKS2. _pango_ and _ttf-dejavu_ give _kmscon_ a readable font on _simpledrm_.
+- The main packages are _systemd_, _btrfs-progs_, _cryptsetup_, _kexec-tools_, _garuda-recovery-tui_ and _kmscon_. _tpm2-tss_ and _libfido2_ are for the tokens of LUKS2. _ttf-dejavu_ is the font of _kmscon_.
+- `/etc/kmscon/kmscon.toml` sets the font size and the colors. Every edition has the colors of Garuda Mokka.
 - `initrd.target` links to `garuda-recovery.target`, so systemd starts `garuda-recovery.service` instead of mounting a root file system. The service runs `/usr/lib/garuda-recovery/bootstrap` on tty1, which starts _kmscon_ with `garuda-recovery-tui start`. If the service fails, `emergency.target` opens a root shell.
 - `RemoveFiles=` removes what the initrd does not need, such as locales, time zones, the hwdb and Python. The list comes from cachyos-recovery.
 
-As of December 2026, _garuda-recovery-tui_ is not in the _garuda_ repository, and the build fails without it. To build the recovery anyway, put the package into `mkosi.packages/`. See [Building#Local packages](building.md#local-packages).
+_garuda-recovery-tui_ comes from the _garuda_ repository. To build the recovery with an unreleased version, put the package into `mkosi.packages/`. See [Building#Local packages](building.md#local-packages).
 
-`lib/recovery.sh` packs the tree into the UKI. See [Building#Recovery](building.md#recovery) for the steps. The kernel command line is `quiet rd.systemd.gpt_auto=0 SYSTEMD_SULOGIN_FORCE=1`:
+`lib/recovery.sh` packs the tree into the UKI. See [Building#Recovery](building.md#recovery) for the steps. The kernel command line is `quiet rd.systemd.gpt_auto=0 SYSTEMD_SULOGIN_FORCE=1` plus `vt.default_red=`, `vt.default_grn=` and `vt.default_blu=`:
 
 - `rd.systemd.gpt_auto=0` keeps _systemd-gpt-auto-generator_ from asking for the passphrase of the root partition first.
 - `SYSTEMD_SULOGIN_FORCE=1` allows the root shell of `emergency.target` without a root password.
+- `vt.default_*` sets the colors of the passphrase prompt, which appears before _kmscon_ starts, to those of the menu.
 - There is no `root=`, since the command line is signed with the UKI and has to fit every install. The menu searches for the installed system instead.
 
 ## Menu
@@ -43,7 +45,7 @@ The menu searches for btrfs file systems with a subvolume `@` that contains `usr
 | -------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | Boot a btrfs snapshot            | loads the kernel and initramfs in the `/boot` of the snapshot with _kexec_ and starts them                |
 | Roll back to a btrfs snapshot    | makes the snapshot the installed system, see [Rollback](#rollback)                                        |
-| Repair the boot loader           | `bootctl install --variables=yes`, then rebuilds the UKIs in a chroot of `@`, with the ESP mounted        |
+| Repair the boot loader           | `bootctl install --variables=yes`, rebuilds the UKIs and a missing `loader.conf` in a chroot of `@`       |
 | Show the journal                 | the messages of a past boot, all or the errors only, from `@log` or the `/var/log/journal` of `@`         |
 | Scrub the file system            | `btrfs scrub start -B`, with the top level writable meanwhile so bad blocks are repaired from a good copy |
 | Check the file system            | `btrfs check --readonly` with the file system unmounted                                                   |
